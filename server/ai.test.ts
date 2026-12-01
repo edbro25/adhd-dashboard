@@ -115,6 +115,20 @@ describe("AI assistant: what gets sent", () => {
     const sent = JSON.parse(req.body.messages[0].content.split("<dashboard_data>\n")[1].split("\n</dashboard_data>")[0]);
     expect({ ...sent, now: null }).toEqual({ ...preview, now: null });
   });
+
+  it("speaks as your assistant, in its personality, and uses your name (shown in the preview too)", async () => {
+    await connect();
+    expect((await api("/settings", { method: "PATCH", json: { profile: { name: "Ed", assistantName: "Pip", assistantEmoji: "🦊", personality: "witty" } } })).status).toBe(200);
+    claude.state.reply = { greeting: "Evening, Ed.", summary: "Two blocks.", blocks: [], headsUp: [] };
+    expect((await api("/ai/preview")).body.userName).toBe("Ed");
+    expect((await api("/ai/briefing", { method: "POST" })).status).toBe(200);
+    const system = messageCalls()[0].body.system as string;
+    expect(system).toContain("planning assistant"); // the base instructions stay
+    expect(system).toContain("Your name is Pip 🦊.");
+    expect(system).toContain("The user's name is Ed");
+    expect(system).toMatch(/Dry, playful wit/);
+    expect(system).toMatch(/never changes facts, numbers, safety rules or the required output format/);
+  });
 });
 
 describe("AI assistant: briefing", () => {

@@ -6,6 +6,7 @@ import { getAway } from "./away";
 import { devSummaries, recentActivity } from "./github";
 import { followUps, hasEmail, waitingByProject, waitingOnYou } from "./email";
 import { pendingCount } from "./agent/queue";
+import { nudgeCopy } from "../shared/persona";
 import type { CalendarEvent, DashboardData, FocusSuggestion, Insight, Project, ProjectToday, Settings } from "../shared/types";
 
 /** Each project's share of the combined goal: its own target, or an even split. */
@@ -77,13 +78,14 @@ export function buildInsights(
   upcoming: CalendarEvent[] = [],
 ): Insight[] {
   const n = settings.notifications;
+  const say = nudgeCopy(settings.profile);
   const out: Insight[] = [];
   const goalMs = settings.dailyGoalMinutes * MIN;
   const remaining = goalMs - todayMs;
   if (goalMs > 0 && remaining <= 0 && n.types.goalReached)
-    out.push({ id: "goal", kind: "goalReached", level: "celebrate", message: "You hit your daily goal. Anything more is a bonus." });
+    out.push({ id: "goal", kind: "goalReached", level: "celebrate", message: say.goalReached });
   else if (goalMs > 0 && remaining <= n.nearGoalMinutes * MIN && n.types.nearGoal)
-    out.push({ id: "near", kind: "nearGoal", level: "nudge", message: `You're ${Math.ceil(remaining / MIN)} minutes away from your daily goal.` });
+    out.push({ id: "near", kind: "nearGoal", level: "nudge", message: say.nearGoal(Math.ceil(remaining / MIN)) });
 
   const hour = new Date(now).getHours();
   if (n.types.neglectedProject && hour >= 12)
@@ -115,7 +117,7 @@ export function buildInsights(
     }
   }
   if (streakDays >= 3)
-    out.push({ id: "streak", kind: "streak", level: "celebrate", message: `${streakDays}-day goal streak. Keep the chain going.` });
+    out.push({ id: "streak", kind: "streak", level: "celebrate", message: say.streak(streakDays) });
 
   // Quiet hours suppress nudges (celebrations still show in-app).
   return inQuietHours(settings, now) ? out.filter((i) => i.level !== "nudge") : out;

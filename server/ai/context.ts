@@ -3,7 +3,7 @@
 import type { DB } from "../db";
 import { getDashboard } from "../dashboard";
 import { getAnalytics } from "../analytics";
-import { listTasks } from "../repo";
+import { getSettings, listTasks } from "../repo";
 import { recentActivity } from "../github";
 import { addDays, dayKey, MIN } from "../time";
 import type { AiSources } from "../../shared/types";
@@ -25,7 +25,9 @@ export function buildContext(db: DB, sources: AiSources, opts: { projectId?: num
   const tasks = sources.tasks ? listTasks(db, { status: "open" }) : [];
   const rows = d.projects.filter((r) => !opts.projectId || r.project.id === opts.projectId);
 
+  const userName = getSettings(db).profile.name;
   return {
+    ...(userName ? { userName } : {}),
     now: new Date(now).toLocaleString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }),
     dailyGoalMinutes: d.goalMinutes,
     trackedTodayMinutes: mins(d.todayMs),

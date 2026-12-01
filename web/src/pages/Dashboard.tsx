@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, Bot, CalendarDays, Check, CheckCircle2, CircleDot, Flame, GitCommitHorizontal, GitPullRequest, PartyPopper, Play, Plus, Sparkles, Target } from "lucide-react";
 import type { Project } from "@shared/types";
-import { api, useApiMutation, useDashboard, useIntegrations, useTimer } from "../lib/api";
+import { api, useApiMutation, useDashboard, useIntegrations, useTimer, useProfile } from "../lib/api";
+import { assistantLine, greeting } from "@shared/persona";
 import { useLiveDashboard, type LiveDashboard } from "../lib/live";
 import { fmtDuration, fmtRelative, fmtTime, pct } from "../lib/format";
 import { Button, Card, Dot, Empty, Input, Ring, SectionTitle, cn } from "../components/ui";
@@ -88,13 +89,21 @@ export default function Dashboard() {
 
 function Header({ live }: { live: LiveDashboard }) {
   const d = new Date(live.liveNow);
-  const h = d.getHours();
-  const greet = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  const profile = useProfile();
+  const line = assistantLine(
+    profile,
+    { hour: d.getHours(), todayMin: live.todayMs / 60_000, goalMin: live.goalMinutes, running: live.timer.status === "running", streakDays: live.streakDays },
+    d.toDateString(),
+  );
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div>
+      <div className="min-w-0">
         <p className="text-sm text-muted">{d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{greet}.</h1>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{greeting(d.getHours(), profile.name)}</h1>
+        <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-base" aria-hidden>{profile.assistantEmoji || "✨"}</span>
+          <span><span className="font-medium text-fg">{profile.assistantName}:</span> {line}</span>
+        </p>
       </div>
       <div className="flex gap-6 text-right">
         <Kpi label="Tracked today" value={fmtDuration(live.todayMs)} />

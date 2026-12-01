@@ -45,6 +45,9 @@ export interface TimerState {
   segmentStartedAt: number | null; // start of the running segment
 }
 
+import type { Profile } from "./persona";
+export type { Profile } from "./persona";
+
 export interface Settings {
   dailyGoalMinutes: number;
   theme: "dark" | "light" | "system";
@@ -60,6 +63,8 @@ export interface Settings {
     quietHoursEnd: string; // "08:00"
     types: { neglectedProject: boolean; nearGoal: boolean; goalReached: boolean; idle: boolean; openTasks: boolean; meeting: boolean; weeklySummary: boolean; email: boolean };
   };
+  /** Your name and the assistant's name, emoji and personality. */
+  profile: Profile;
 }
 
 export interface ProjectToday {

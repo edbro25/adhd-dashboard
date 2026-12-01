@@ -1,3 +1,4 @@
+import { AssistantName } from "./AssistantName";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Clock, Loader2, Play, RefreshCw, Sparkles } from "lucide-react";
@@ -37,7 +38,7 @@ export function BriefingCard({ projects, runningProjectId }: { projects: Project
         {!b ? (
           <div className="flex flex-wrap items-center gap-4">
             <p className="max-w-xl flex-1 text-sm text-muted">
-              Let Claude look at your projects, tasks{" "}and calendar, and suggest how to spend your focus time today, each block with a first step you can start right away.
+              Let <AssistantName /> look at your projects, tasks{" "}and calendar, and suggest how to spend your focus time today, each block with a first step you can start right away.
             </p>
             <Button variant="primary" onClick={() => make.mutate()} disabled={make.isPending}>
               {make.isPending ? <><Loader2 size={14} className="animate-spin" /> Planning…</> : <><Sparkles size={14} /> Plan my day</>}
@@ -79,7 +80,7 @@ export function BriefingCard({ projects, runningProjectId }: { projects: Project
               </ul>
             )}
             <p className="mt-3 text-[11px] text-faint">
-              Planned {fmtTime(b.createdAt)} by Claude · {fmtCost(b.costUsd)} · it can be wrong, so use what helps.{" "}
+              Planned {fmtTime(b.createdAt)} by <AssistantName emoji /> (Claude) · {fmtCost(b.costUsd)} · it can be wrong, so use what helps.{" "}
               <Link to="/integrations" className="hover:text-fg hover:underline">What's sent</Link>
             </p>
           </div>

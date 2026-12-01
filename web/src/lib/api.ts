@@ -1,4 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DEFAULT_PROFILE, type Profile } from "@shared/persona";
 import type { AnalyticsData, CalendarEvent, DashboardData, IntegrationInfo, Project, Settings, Task } from "@shared/types";
 
 export const queryClient = new QueryClient({
@@ -27,6 +28,8 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
 export const useDashboard = () =>
   useQuery({ queryKey: ["dashboard"], queryFn: () => api<DashboardData>("/dashboard"), refetchInterval: 30_000 });
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings") });
+/** Your name and the assistant's name, emoji and personality (defaults until settings load). */
+export const useProfile = (): Profile => useSettings().data?.profile ?? DEFAULT_PROFILE;
 export const useProjects = (all = false) =>
   useQuery({ queryKey: ["projects", all], queryFn: () => api<Project[]>(`/projects${all ? "?all=1" : ""}`) });
 export const useTasks = (status?: string) =>

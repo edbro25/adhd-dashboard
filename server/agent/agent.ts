@@ -1,3 +1,4 @@
+import { personaPrompt } from "../../shared/persona";
 // Agent delegation: you describe a task ("draft a reply to Jane about pricing"), Claude gathers what it needs through
 // read-only tools, and *proposes* actions. Proposals are stored with their full content; nothing is sent, filed or
 // created until you approve each one, and then this app (not the model) carries it out.
@@ -6,7 +7,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import type { DB } from "../db";
-import { HttpError, createTask, getTask, listProjects, listTasks, updateTask, setCurrentTask } from "../repo";
+import { HttpError, createTask, getSettings, getTask, listProjects, listTasks, updateTask, setCurrentTask } from "../repo";
 import { getDashboard } from "../dashboard";
 import { listEvents } from "../calendar";
 import { recentActivity } from "../github";
@@ -262,7 +263,7 @@ async function execute(db: DB, deps: AgentDeps, runId: number, prompt: string, c
       output_config: { effort: "medium" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: SYSTEM,
+      system: `${SYSTEM}\n\n${personaPrompt(getSettings(db).profile)} Drafts you write on the user's behalf (emails, issues, comments) stay in the user's own plain voice; your personality is only for how you talk to the user.`,
       tools: makeTools(db, deps.opts, runId, deps.sources, now),
       max_iterations: MAX_ITERATIONS,
       messages: [{

@@ -1,9 +1,10 @@
+import { personaPrompt, type Profile } from "../../shared/persona";
 // AI assistant: single, well-scoped Claude calls with structured output. No agent loop, no tools,
 // nothing it can change. It reads the context from context.ts and returns a plan or a check-in.
 import Anthropic from "@anthropic-ai/sdk";
 import type { DB } from "../db";
 import { dayKey } from "../time";
-import { HttpError, listProjects } from "../repo";
+import { HttpError, getSettings, listProjects } from "../repo";
 import { buildContext } from "./context";
 import type { AiRun, AiSources, Briefing, ProjectCheckIn } from "../../shared/types";
 import type { Fetch } from "../integrations/types";
@@ -33,7 +34,7 @@ const BRIEFING_SCHEMA = {
   additionalProperties: false,
   required: ["greeting", "summary", "blocks", "headsUp"],
   properties: {
-    greeting: { type: "string", description: "One short, friendly line." },
+    greeting: { type: "string", description: "One short line in your personality, using the user's name if you know it." },
     summary: { type: "string", description: "At most two sentences: the shape of the day." },
     blocks: {
       type: "array",
@@ -89,7 +90,7 @@ export async function checkKey(deps: AiDeps) {
   }
 }
 
-async function ask<T>(deps: AiDeps, task: string, data: unknown, schema: object) {
+async function ask<T>(deps: AiDeps, task: string, data: unknown, schema: object, profile: Profile) {
   let res: Anthropic.Beta.BetaMessage;
   try {
     res = await client(deps).beta.messages.create({
@@ -100,7 +101,7 @@ async function ask<T>(deps: AiDeps, task: string, data: unknown, schema: object)
       // If a safety classifier declines, the API retries on a suitable fallback model inside the same call.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: SYSTEM,
+      system: `${SYSTEM}\n\n${personaPrompt(profile)}`,
       messages: [{ role: "user", content: `${task}\n\n<dashboard_data>\n${JSON.stringify(data, null, 1)}\n</dashboard_data>` }],
     });
   } catch (e) {
@@ -151,6 +152,7 @@ export async function makeBriefing(db: DB, deps: AiDeps, sources: AiSources): Pr
     "Plan my focus time for the rest of today. Use the dashboard data below.",
     data,
     BRIEFING_SCHEMA,
+    getSettings(db).profile,
   );
   // Keep only blocks for real projects; tidy numbers the schema can't constrain.
   const byName = new Map(listProjects(db).map((p) => [p.name.toLowerCase(), p]));
@@ -169,7 +171,7 @@ export async function makeCheckIn(db: DB, deps: AiDeps, sources: AiSources, proj
   const now = deps.now?.() ?? Date.now();
   const data = buildContext(db, sources, { now, projectId });
   if (!data.projects.length) throw new HttpError(404, "Project not found");
-  const r = await ask<ProjectCheckIn>(deps, `Give me a quick check-in on the project "${data.projects[0].name}": where it stands and the single next action.`, data, CHECKIN_SCHEMA);
+  const r = await ask<ProjectCheckIn>(deps, `Give me a quick check-in on the project "${data.projects[0].name}": where it stands and the single next action.`, data, CHECKIN_SCHEMA, getSettings(db).profile);
   const content = { ...r.parsed, suggestedMinutes: Math.min(120, Math.max(5, Math.round(r.parsed.suggestedMinutes))), blockers: r.parsed.blockers.slice(0, 4) };
   return save(db, "project", dayKey(now), projectId, content, r, now);
 }

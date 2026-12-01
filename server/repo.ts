@@ -1,5 +1,6 @@
 import type { DB } from "./db";
 import type { Project, Settings, Task, TaskStatus, TimeEntry, TimerState } from "../shared/types";
+import { DEFAULT_PROFILE, normalizeProfile } from "../shared/persona";
 
 // ---------- row mapping ----------
 type Row = Record<string, any>;
@@ -63,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
     quietHoursEnd: "08:00",
     types: { neglectedProject: true, nearGoal: true, goalReached: true, idle: true, openTasks: true, meeting: true, weeklySummary: true, email: true },
   },
+  profile: DEFAULT_PROFILE,
 };
 
 export function getSettings(db: DB): Settings {
@@ -77,13 +79,15 @@ export function getSettings(db: DB): Settings {
       ...(stored.notifications ?? {}),
       types: { ...DEFAULT_SETTINGS.notifications.types, ...(stored.notifications?.types ?? {}) },
     },
+    profile: normalizeProfile(stored.profile ?? {}),
   };
 }
 
 export function updateSettings(db: DB, patch: Partial<Settings>): Settings {
-  const allowed: (keyof Settings)[] = ["dailyGoalMinutes", "theme", "weekStartsOn", "idleDetectMinutes", "notifications"];
+  const allowed: (keyof Settings)[] = ["dailyGoalMinutes", "theme", "weekStartsOn", "idleDetectMinutes", "notifications", "profile"];
   const merged = { ...getSettings(db), ...patch };
   if (patch.notifications) merged.notifications = { ...getSettings(db).notifications, ...patch.notifications };
+  if (patch.profile) merged.profile = normalizeProfile(patch.profile, getSettings(db).profile);
   if (!(merged.dailyGoalMinutes >= 0 && merged.dailyGoalMinutes <= 24 * 60)) throw new HttpError(400, "dailyGoalMinutes must be 0–1440");
   if (!(Number.isInteger(merged.idleDetectMinutes) && merged.idleDetectMinutes >= 0 && merged.idleDetectMinutes <= 240))
     throw new HttpError(400, "idleDetectMinutes must be a whole number from 0 to 240");

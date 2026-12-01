@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import type { Settings } from "@shared/types";
 import type { RemoteStatus } from "../../../server/remote";
+import { ASSISTANT_EMOJIS, PERSONALITIES, assistantLine, greeting, type Personality, type Profile } from "@shared/persona";
 import { api, useApiMutation, useSettings } from "../lib/api";
-import { Button, Card, Input, Label, Segmented, Toggle } from "../components/ui";
+import { Button, Card, cn, Input, Label, Segmented, Toggle } from "../components/ui";
 
 export default function SettingsPage() {
   const { data: s } = useSettings();
@@ -26,6 +27,8 @@ export default function SettingsPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+
+      <ProfileSection profile={s.profile} save={(profile) => save.mutate({ profile } as Partial<Settings>)} goalMin={s.dailyGoalMinutes} />
 
       <Section title="Daily goal" desc="Combined time across all projects, not per project.">
         <div className="flex items-center gap-2">
@@ -116,6 +119,80 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
     </Card>
   );
 }
+/** Your name, and the assistant's name, emoji and personality, with a live preview of how it greets you. */
+function ProfileSection({ profile, save, goalMin }: { profile: Profile; save: (p: Partial<Profile>) => void; goalMin: number }) {
+  const [name, setName] = useState(profile.name);
+  const [assistant, setAssistant] = useState(profile.assistantName);
+  useEffect(() => setName(profile.name), [profile.name]);
+  useEffect(() => setAssistant(profile.assistantName), [profile.assistantName]);
+  const commitName = () => name.trim() !== profile.name && save({ name });
+  const commitAssistant = () => assistant.trim() && assistant.trim() !== profile.assistantName && save({ assistantName: assistant });
+  const hour = new Date().getHours();
+  const draft: Profile = { ...profile, name: name.trim(), assistantName: assistant.trim() || profile.assistantName };
+  const sample = (personality: Personality) =>
+    assistantLine({ ...draft, personality }, { hour: 10, todayMin: 0, goalMin, running: false, streakDays: 0 }, "preview");
+
+  return (
+    <Section title="You & your assistant" desc="What to call you, and who's cheering you on. Used for greetings, nudges and the AI assistant.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="space-y-1.5">
+          <Label>Your name</Label>
+          <Input value={name} maxLength={40} placeholder="e.g. Ed" onChange={(e) => setName(e.target.value)} onBlur={commitName} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} />
+        </label>
+        <label className="space-y-1.5">
+          <Label>Assistant's name</Label>
+          <Input value={assistant} maxLength={24} placeholder="Juno" onChange={(e) => setAssistant(e.target.value)} onBlur={commitAssistant} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} />
+        </label>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label>Avatar</Label>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Assistant avatar">
+          {ASSISTANT_EMOJIS.map((e) => (
+            <button
+              key={e}
+              role="radio"
+              aria-checked={profile.assistantEmoji === e}
+              onClick={() => save({ assistantEmoji: e })}
+              className={cn("grid h-10 w-10 place-items-center rounded-full bg-raised text-xl transition", profile.assistantEmoji === e ? "ring-2 ring-accent" : "opacity-70 hover:opacity-100")}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label>Personality</Label>
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Assistant personality">
+          {(Object.keys(PERSONALITIES) as Personality[]).map((k) => (
+            <button
+              key={k}
+              role="radio"
+              aria-checked={profile.personality === k}
+              onClick={() => save({ personality: k })}
+              className={cn("rounded-xl border p-3 text-left transition", profile.personality === k ? "border-accent bg-accent/10" : "border-line hover:bg-raised/60")}
+            >
+              <span className="block text-sm font-medium">{PERSONALITIES[k].label}</span>
+              <span className="block text-xs text-muted">{PERSONALITIES[k].blurb}</span>
+              <span className="mt-1.5 block text-xs italic text-faint">“{sample(k)}”</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-raised/60 p-4" aria-live="polite">
+        <p className="text-[11px] uppercase tracking-wider text-faint">Preview</p>
+        <p className="mt-1 text-xl font-semibold tracking-tight">{greeting(hour, draft.name)}</p>
+        <p className="mt-1.5 flex items-center gap-2 text-sm text-muted">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-panel text-base" aria-hidden>{draft.assistantEmoji || "✨"}</span>
+          <span><span className="font-medium text-fg">{draft.assistantName}:</span> {sample(draft.personality)}</span>
+        </p>
+      </div>
+    </Section>
+  );
+}
+
 const GUIDE = "https://github.com/edbro25/adhd-dashboard/blob/main/docs/REMOTE_ACCESS.md";
 
 /** Open the dashboard on your phone or another computer while this Mac is awake: Tailscale (free) or a Cloudflare Tunnel. */

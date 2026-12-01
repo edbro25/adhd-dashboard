@@ -126,3 +126,19 @@ describe("tasks", () => {
     expect(listTasks(db).find((t) => t.id === t2.id)?.isCurrent).toBe(true);
   });
 });
+
+describe("profile settings", () => {
+  it("saves your name and the assistant's persona, cleaned, and nudges use its voice", async () => {
+    const { openDb } = await import("./db");
+    const { getSettings, updateSettings } = await import("./repo");
+    const { buildInsights } = await import("./dashboard");
+    const db = openDb(":memory:");
+    expect(getSettings(db).profile).toEqual({ name: "", assistantName: "Juno", assistantEmoji: "🦉", personality: "calm" });
+    updateSettings(db, { profile: { name: " Ed ", personality: "cheerful" } as never });
+    expect(getSettings(db).profile).toMatchObject({ name: "Ed", assistantName: "Juno", personality: "cheerful" });
+    updateSettings(db, { profile: { assistantName: "Pip" } as never }); // partial update keeps the rest
+    expect(getSettings(db).profile).toMatchObject({ name: "Ed", assistantName: "Pip", personality: "cheerful" });
+    const insights = buildInsights(getSettings(db), [], 200 * 60_000, null, false, 0, new Date().setHours(13, 0, 0, 0));
+    expect(insights.find((i) => i.kind === "goalReached")?.message).toBe("You hit your daily goal, Ed! 🎉 Anything more is a bonus.");
+  });
+});

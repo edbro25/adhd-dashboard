@@ -73,7 +73,7 @@ function Row({ t, p, projects, now, multi }: { t: EmailThread; p?: Project; proj
       </select>
       <span className="w-14 shrink-0 text-right text-xs text-faint group-hover:hidden">{fmtRelative(t.lastAt, now)}</span>
       <button onClick={() => navigate(`/delegate?thread=${encodeURIComponent(t.id)}&prompt=${encodeURIComponent(t.lastIsMine ? `Draft a friendly follow-up on "${t.subject}"` : `Draft a reply to ${t.lastFrom ?? "them"} about "${t.subject}"`)}`)}
-        title="Delegate: let Claude draft a reply for your approval" aria-label={`Delegate a reply to ${t.subject}`}
+        title="Delegate: let your assistant draft a reply for your approval" aria-label={`Delegate a reply to ${t.subject}`}
         className="shrink-0 rounded-md p-1 text-faint opacity-0 hover:bg-raised hover:text-accent focus:opacity-100 group-hover:opacity-100">
         <Bot size={14} />
       </button>

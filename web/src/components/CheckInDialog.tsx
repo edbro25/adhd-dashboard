@@ -1,3 +1,4 @@
+import { AssistantName } from "./AssistantName";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2, Play, RefreshCw, Sparkles } from "lucide-react";
 import type { AiRun, Project, ProjectCheckIn } from "@shared/types";
@@ -30,7 +31,7 @@ export function CheckInDialog({ project, onClose }: { project: Project | null; o
       {make.isError && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{(make.error as Error).message}</p>}
       {q.isLoading ? <p className="text-sm text-muted">Loading…</p> : !c ? (
         <div className="space-y-3 text-sm">
-          <p className="text-muted">Claude reads this project's tracked time, tasks and linked activity, and tells you where it stands and what to do next.</p>
+          <p className="text-muted"><AssistantName /> reads this project's tracked time, tasks and linked activity, and tells you where it stands and what to do next.</p>
           <Button variant="primary" onClick={() => make.mutate()} disabled={make.isPending}>
             {make.isPending ? <><Loader2 size={14} className="animate-spin" /> Thinking…</> : <><Sparkles size={14} /> Check in</>}
           </Button>
@@ -48,7 +49,7 @@ export function CheckInDialog({ project, onClose }: { project: Project | null; o
               <ul className="mt-1 space-y-1">{c.content.blockers.map((x, idx) => <li key={idx} className="flex gap-2 text-muted"><span className="text-warn">•</span>{x}</li>)}</ul>
             </div>
           )}
-          <p className="text-[11px] text-faint">By Claude at {fmtTime(c.createdAt)} · {fmtCost(c.costUsd)} · it can be wrong, so use what helps.</p>
+          <p className="text-[11px] text-faint">By <AssistantName emoji /> (Claude) at {fmtTime(c.createdAt)} · {fmtCost(c.costUsd)} · it can be wrong, so use what helps.</p>
         </div>
       )}
     </Modal>

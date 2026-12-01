@@ -1,3 +1,4 @@
+import { AssistantName } from "../components/AssistantName";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ export default function Delegate() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Delegate</h1>
         <p className="mt-1 text-sm text-muted">
-          Hand off a task. Claude gathers what it needs and prepares the work: email drafts, tasks, GitHub issues, focus blocks.
+          Hand off a task to <AssistantName emoji />. It gathers what it needs and prepares the work: email drafts, tasks, GitHub issues, focus blocks.
           <b className="text-fg"> Nothing happens until you approve each action</b>, and you can edit it first.
         </p>
       </header>
@@ -73,7 +74,7 @@ export default function Delegate() {
               </Button>
             </div>
             {start.isError && <p role="alert" className="text-sm text-red-500">{(start.error as Error).message}</p>}
-            <p className="text-[11px] text-faint">Claude may read the data sources you've allowed under Integrations → AI assistant. Each task costs a few cents.</p>
+            <p className="text-[11px] text-faint"><AssistantName /> may read the data sources you've allowed under Integrations → AI assistant. Each task costs a few cents.</p>
           </form>
         </Card>
       )}
