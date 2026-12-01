@@ -1,0 +1,307 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Bell, CalendarDays, Check, CheckCircle2, Flame, PartyPopper, Play, Plus, Sparkles, Target } from "lucide-react";
+import type { Project } from "@shared/types";
+import { api, useApiMutation, useDashboard, useTimer } from "../lib/api";
+import { useLiveDashboard, type LiveDashboard } from "../lib/live";
+import { fmtDuration, fmtRelative, fmtTime, pct } from "../lib/format";
+import { Button, Card, Dot, Empty, Input, Ring, SectionTitle, cn } from "../components/ui";
+import { ProjectCard } from "../components/ProjectCard";
+import { ProjectDialog } from "../components/ProjectDialog";
+
+export function shareFor(p: Project, goal: number, active: number) {
+  return p.dailyGoalMinutes > 0 ? p.dailyGoalMinutes : active ? Math.round(goal / active) : 0;
+}
+
+export default function Dashboard() {
+  const q = useDashboard();
+  const live = useLiveDashboard(q.data);
+  const [editing, setEditing] = useState<Project | null | "new">(null);
+
+  if (q.isError) return <Empty title="Can't reach the local server">Start it with <code className="text-fg">npm run dev</code> and refresh.</Empty>;
+  if (!live) return <Skeleton />;
+
+  const goalMs = live.goalMinutes * 60_000;
+  const evenShare = live.projects.length ? Math.round(live.goalMinutes / live.projects.length) : 0;
+
+  return (
+    <div className="space-y-8">
+      <Header live={live} />
+      <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr_1fr]">
+        <GoalCard live={live} goalMs={goalMs} />
+        <FocusCard live={live} />
+        <ScoreCard live={live} />
+      </div>
+
+      <section>
+        <SectionTitle action={<Button size="sm" variant="ghost" onClick={() => setEditing("new")}><Plus size={14} /> Project</Button>}>Projects</SectionTitle>
+        {live.projects.length === 0 ? (
+          <Empty title="No projects yet" icon={<Target size={28} />}>
+            <Button className="mt-3" variant="primary" onClick={() => setEditing("new")}><Plus size={14} /> Create your first project</Button>
+          </Empty>
+        ) : (
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(228px,1fr))]">
+            {live.projects.map((row, i) => (
+              <ProjectCard
+                key={row.project.id} index={i} row={row} timer={live.timer} sessionMs={live.sessionMs} now={live.liveNow}
+                shareMinutes={shareFor(row.project, live.goalMinutes, live.projects.length)}
+                isFocus={live.focus?.projectId === row.project.id}
+                onEdit={() => setEditing(row.project)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <Timeline live={live} />
+        <Insights live={live} />
+        <RecentTasks live={live} />
+        <Upcoming />
+      </div>
+
+      <ProjectDialog open={editing !== null} project={editing === "new" ? null : editing} onClose={() => setEditing(null)} evenShare={evenShare} />
+    </div>
+  );
+}
+
+function Header({ live }: { live: LiveDashboard }) {
+  const d = new Date(live.liveNow);
+  const h = d.getHours();
+  const greet = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p className="text-sm text-muted">{d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{greet}.</h1>
+      </div>
+      <div className="flex gap-6 text-right">
+        <Kpi label="Tracked today" value={fmtDuration(live.todayMs)} />
+        <Kpi label="Remaining" value={live.todayMs >= live.goalMinutes * 60_000 ? "Done" : fmtDuration(live.goalMinutes * 60_000 - live.todayMs)} />
+        <Kpi label="Score" value={String(live.score)} />
+      </div>
+    </header>
+  );
+}
+function Kpi({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[11px] uppercase tracking-wider text-faint">{label}</div>
+      <div className="tabular mt-0.5 text-lg font-semibold">{value}</div>
+    </div>
+  );
+}
+
+function GoalCard({ live, goalMs }: { live: LiveDashboard; goalMs: number }) {
+  const p = pct(live.todayMs, goalMs);
+  const done = p >= 100;
+  const remaining = Math.max(0, goalMs - live.todayMs);
+  return (
+    <Card className={cn("relative flex items-center gap-5 overflow-hidden p-5", done && "border-good/40")}>
+      {done && <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-good/10 to-transparent" />}
+      <Ring value={p} size={116} color={done ? "rgb(var(--good))" : undefined}>
+        <span className="tabular text-2xl font-semibold">{p}%</span>
+        <span className="text-[11px] text-muted">of daily goal</span>
+      </Ring>
+      <div className="relative min-w-0">
+        <p className="text-[13px] font-semibold uppercase tracking-wider text-faint">Daily goal</p>
+        <p className="tabular mt-1 whitespace-nowrap text-2xl font-semibold tracking-tight">
+          {Math.floor(live.todayMs / 60_000)} <span className="block text-xs font-normal text-muted">of {live.goalMinutes} minutes</span>
+        </p>
+        {done ? (
+          <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-good"><PartyPopper size={15} /> Goal reached. Nice work.</p>
+        ) : (
+          <p className="mt-2 text-sm text-muted"><span className="tabular font-medium text-fg">{fmtDuration(remaining)}</span> to go</p>
+        )}
+        {/* Stacked share of today by project: shows *where* the time went at a glance */}
+        <div className="mt-3 flex h-1.5 w-full max-w-[220px] gap-[2px] overflow-hidden rounded-full bg-raised">
+          {live.projects.filter((r) => r.todayMs > 0).map((r) => (
+            <div key={r.project.id} title={`${r.project.name}: ${fmtDuration(r.todayMs)}`} style={{ width: `${(r.todayMs / Math.max(goalMs, live.todayMs)) * 100}%`, background: r.project.color }} className="h-full transition-all duration-700" />
+          ))}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function FocusCard({ live }: { live: LiveDashboard }) {
+  const t = useTimer();
+  const f = live.focus;
+  const row = f && live.projects.find((r) => r.project.id === f.projectId);
+  const runningThis = row && live.timer.status === "running" && live.timer.projectId === row.project.id;
+  return (
+    <Card className="flex flex-col p-5">
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-wider text-faint"><Sparkles size={13} className="text-accent" /> Today's focus</p>
+      {f && row ? (
+        <>
+          <p className="mt-3 text-lg font-semibold leading-snug tracking-tight">
+            Spend the next <span className="tabular">{f.minutes} min</span> on{" "}
+            <span style={{ color: row.project.color }}>{row.project.name}</span>.
+          </p>
+          <p className="mt-1 text-sm text-muted">{f.reason}</p>
+          <div className="mt-auto pt-4">
+            {runningThis ? (
+              <p className="flex items-center gap-1.5 text-sm font-medium text-good"><Check size={15} /> You're on it.</p>
+            ) : (
+              <Button variant="primary" onClick={() => t.start(row.project.id, row.currentTask?.id)}><Play size={14} /> Start {row.project.name}</Button>
+            )}
+          </div>
+        </>
+      ) : (
+        <p className="mt-3 text-sm text-muted">{live.projects.length ? "You've hit today's goal. Rest, or keep the momentum on whatever excites you." : "Add a project to get suggestions."}</p>
+      )}
+    </Card>
+  );
+}
+
+function ScoreCard({ live }: { live: LiveDashboard }) {
+  const touched = live.projects.filter((r) => r.todayMs >= 60_000).length;
+  return (
+    <Card className="flex flex-col p-5">
+      <p className="text-[13px] font-semibold uppercase tracking-wider text-faint">Productivity score</p>
+      <div className="mt-2 flex items-baseline gap-2">
+        <span className="tabular text-4xl font-semibold tracking-tight">{live.score}</span>
+        <span className="text-sm text-muted">/ 100</span>
+      </div>
+      <div className="mt-3 space-y-1.5 text-xs text-muted">
+        <div className="flex justify-between"><span>Goal progress <span className="text-faint">(75%)</span></span><span className="tabular text-fg">{live.scoreBreakdown.goal}%</span></div>
+        <div className="flex justify-between"><span>Projects touched <span className="text-faint">(25%)</span></span><span className="tabular text-fg">{touched} of {live.projects.length}</span></div>
+      </div>
+      {live.streakDays > 0 && (
+        <p className="mt-auto flex items-center gap-1.5 pt-3 text-sm"><Flame size={15} className="text-warn" /> <span className="tabular font-medium">{live.streakDays}-day</span> <span className="text-muted">goal streak</span></p>
+      )}
+    </Card>
+  );
+}
+
+function Timeline({ live }: { live: LiveDashboard }) {
+  const start = new Date(live.liveNow); start.setHours(6, 0, 0, 0);
+  const firstEntry = live.timeline[0]?.startedAt;
+  const s = Math.min(start.getTime(), firstEntry ?? Infinity);
+  const end = Math.max(live.liveNow, new Date(live.liveNow).setHours(22, 0, 0, 0));
+  const span = end - s;
+  const hours: number[] = [];
+  for (let h = new Date(s).getHours() + 1; h <= new Date(end).getHours(); h += 3) hours.push(h);
+  return (
+    <Card className="p-5">
+      <SectionTitle>Today's activity</SectionTitle>
+      <div className="relative h-10 rounded-lg bg-raised">
+        {live.timeline.map((e) => {
+          const eEnd = e.endedAt ?? live.liveNow;
+          return (
+            <div key={e.id} className="group absolute top-1.5 bottom-1.5 rounded-[4px]" title={`${e.projectName} · ${fmtTime(e.startedAt)}–${e.endedAt ? fmtTime(e.endedAt) : "now"} · ${fmtDuration(eEnd - e.startedAt)}`}
+              style={{ left: `${((e.startedAt - s) / span) * 100}%`, width: `max(3px, calc(${((eEnd - e.startedAt) / span) * 100}% - 2px))`, background: e.color }} />
+          );
+        })}
+        <div className="absolute top-0 bottom-0 w-px bg-fg/60" style={{ left: `${((live.liveNow - s) / span) * 100}%` }} title="Now" />
+      </div>
+      <div className="relative mt-1.5 h-4 text-[10px] text-faint">
+        {hours.map((h) => {
+          const t = new Date(live.liveNow).setHours(h, 0, 0, 0);
+          return <span key={h} className="tabular absolute -translate-x-1/2" style={{ left: `${((t - s) / span) * 100}%` }}>{h % 12 || 12}{h < 12 ? "a" : "p"}</span>;
+        })}
+      </div>
+      {live.timeline.length === 0 ? (
+        <p className="mt-4 text-sm text-muted">Nothing tracked yet today. Hit Start on any project.</p>
+      ) : (
+        <ul className="mt-4 max-h-48 space-y-1 overflow-y-auto pr-1">
+          {[...live.timeline].reverse().map((e) => (
+            <li key={e.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-raised/60">
+              <Dot color={e.color} />
+              <span className="flex-1 truncate">{e.projectName}</span>
+              <span className="tabular text-xs text-muted">{fmtTime(e.startedAt)} – {e.endedAt ? fmtTime(e.endedAt) : <span className="text-good">now</span>}</span>
+              <span className="tabular w-14 text-right text-xs font-medium">{fmtDuration((e.endedAt ?? live.liveNow) - e.startedAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function Insights({ live }: { live: LiveDashboard }) {
+  return (
+    <Card className="p-5">
+      <SectionTitle>Nudges</SectionTitle>
+      {live.insights.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-muted"><Bell size={14} /> All quiet. Nothing needs your attention.</p>
+      ) : (
+        <ul className="space-y-2">
+          {live.insights.map((i) => {
+            const proj = i.projectId ? live.projects.find((r) => r.project.id === i.projectId)?.project : undefined;
+            return (
+              <li key={i.id} className={cn("flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-sm", i.level === "celebrate" ? "bg-good/10" : "bg-raised/70")}>
+                <span className="mt-1.5">{proj ? <Dot color={proj.color} /> : i.level === "celebrate" ? <PartyPopper size={14} className="-mt-1 text-good" /> : <Bell size={13} className="-mt-0.5 text-muted" />}</span>
+                <span className="leading-snug">{i.message}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function RecentTasks({ live }: { live: LiveDashboard }) {
+  const [title, setTitle] = useState("");
+  const [projectId, setProjectId] = useState<number | "">("");
+  const add = useApiMutation((body: { title: string; projectId: number }) => api("/tasks", { method: "POST", json: body }));
+  const pid = projectId || live.focus?.projectId || live.projects[0]?.project.id;
+  return (
+    <Card className="p-5">
+      <SectionTitle action={<Link to="/tasks" className="text-xs text-muted hover:text-fg">All tasks →</Link>}>Recently completed</SectionTitle>
+      <form
+        className="mb-4 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim() && pid) add.mutate({ title, projectId: pid }, { onSuccess: () => setTitle("") });
+        }}>
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Quick add a task…" aria-label="New task title" />
+        <select value={pid ?? ""} onChange={(e) => setProjectId(Number(e.target.value))} aria-label="Project"
+          className="h-9 max-w-[140px] rounded-lg border border-line bg-bg px-2 text-sm text-fg">
+          {live.projects.map((r) => <option key={r.project.id} value={r.project.id}>{r.project.name}</option>)}
+        </select>
+        <Button type="submit" variant="subtle" size="icon" className="h-9 w-9 shrink-0" aria-label="Add task" disabled={!title.trim()}><Plus size={15} /></Button>
+      </form>
+      {live.recentlyCompleted.length === 0 ? (
+        <p className="text-sm text-muted">No completed tasks yet.</p>
+      ) : (
+        <ul className="space-y-1">
+          {live.recentlyCompleted.map((t) => (
+            <li key={t.id} className="flex items-center gap-2.5 px-1 py-1 text-sm">
+              <CheckCircle2 size={15} style={{ color: t.color }} className="shrink-0" />
+              <span className="flex-1 truncate text-muted line-through decoration-faint">{t.title}</span>
+              <span className="shrink-0 text-xs text-faint">{fmtRelative(t.completedAt, live.liveNow)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function Upcoming() {
+  return (
+    <Card className="p-5">
+      <SectionTitle>Upcoming</SectionTitle>
+      <div className="flex items-start gap-3 rounded-xl bg-raised/60 p-3.5 text-sm">
+        <CalendarDays size={16} className="mt-0.5 shrink-0 text-muted" />
+        <div>
+          <p className="font-medium">Calendar not connected</p>
+          <p className="mt-0.5 text-muted">Google Calendar arrives in Phase 3, so meetings and work blocks will show here.</p>
+          <Link to="/integrations" className="mt-2 inline-block text-xs font-medium text-accent hover:underline">See integrations →</Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="animate-pulse space-y-6">
+      <div className="h-14 w-72 rounded-xl bg-raised" />
+      <div className="grid gap-4 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-40 rounded-2xl bg-raised" />)}</div>
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(228px,1fr))]">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-56 rounded-2xl bg-raised" />)}</div>
+    </div>
+  );
+}

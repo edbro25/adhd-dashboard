@@ -1,0 +1,129 @@
+// Types shared by the API server and the web UI.
+// Timestamps are epoch milliseconds (UTC). Day boundaries use the machine's local time zone.
+
+export interface Project {
+  id: number;
+  name: string;
+  color: string; // hex, e.g. "#7c5cff"
+  dailyGoalMinutes: number; // this project's share of the day; 0 = no per-project target
+  sortOrder: number;
+  archived: boolean;
+  createdAt: number;
+}
+
+export type TaskStatus = "todo" | "doing" | "done";
+
+export interface Task {
+  id: number;
+  projectId: number;
+  title: string;
+  status: TaskStatus;
+  isCurrent: boolean; // the task shown on the project card
+  dueDate: string | null; // YYYY-MM-DD
+  createdAt: number;
+  completedAt: number | null;
+}
+
+export interface TimeEntry {
+  id: number;
+  projectId: number;
+  taskId: number | null;
+  startedAt: number;
+  endedAt: number | null; // null = timer currently running
+  note: string | null;
+  source: "timer" | "manual" | "sample";
+}
+
+/** Timer state machine: idle → running ⇄ paused → idle (stop). Only one project runs at a time. */
+export interface TimerState {
+  status: "idle" | "running" | "paused";
+  projectId: number | null;
+  taskId: number | null;
+  entryId: number | null; // open entry when running
+  sessionStartedAt: number | null; // when this focus session began (across pauses)
+  sessionAccumulatedMs: number; // closed segments in this session
+  segmentStartedAt: number | null; // start of the running segment
+}
+
+export interface Settings {
+  dailyGoalMinutes: number;
+  theme: "dark" | "light" | "system";
+  weekStartsOn: 0 | 1; // 0 Sunday, 1 Monday
+  notifications: {
+    enabled: boolean;
+    browser: boolean; // use the OS notification API when allowed
+    idleReminderMinutes: number; // "no progress in N minutes"
+    nearGoalMinutes: number; // "you're N minutes from your goal"
+    quietHoursStart: string; // "21:00"
+    quietHoursEnd: string; // "08:00"
+    types: { neglectedProject: boolean; nearGoal: boolean; goalReached: boolean; idle: boolean; openTasks: boolean };
+  };
+}
+
+export interface ProjectToday {
+  project: Project;
+  todayMs: number;
+  weekMs: number;
+  monthMs: number;
+  lifetimeMs: number;
+  lastActivityAt: number | null;
+  currentTask: Task | null;
+  openTaskCount: number;
+}
+
+export interface FocusSuggestion {
+  projectId: number;
+  minutes: number;
+  reason: string;
+}
+
+export interface Insight {
+  id: string;
+  kind: "neglectedProject" | "nearGoal" | "goalReached" | "idle" | "openTasks" | "streak" | "info";
+  level: "info" | "nudge" | "celebrate";
+  message: string;
+  projectId?: number;
+}
+
+export interface DashboardData {
+  now: number;
+  date: string; // YYYY-MM-DD local
+  goalMinutes: number;
+  todayMs: number;
+  score: number; // 0–100
+  scoreBreakdown: { goal: number; coverage: number };
+  streakDays: number;
+  projects: ProjectToday[];
+  timer: TimerState;
+  focus: FocusSuggestion | null;
+  timeline: (TimeEntry & { projectName: string; color: string })[];
+  recentlyCompleted: (Task & { projectName: string; color: string })[];
+  insights: Insight[];
+}
+
+export interface AnalyticsDay {
+  date: string; // YYYY-MM-DD
+  totalMs: number;
+  byProject: Record<number, number>;
+  tasksCompleted: number;
+  sessions: number;
+  longestSessionMs: number;
+}
+
+export interface AnalyticsData {
+  from: string;
+  to: string;
+  goalMinutes: number;
+  projects: Project[];
+  days: AnalyticsDay[];
+  totals: {
+    totalMs: number;
+    byProject: Record<number, number>;
+    tasksCompleted: number;
+    sessions: number;
+    activeDays: number;
+    goalDays: number; // days where total >= goal
+    avgDailyMs: number; // over all days in range
+    longestSessionMs: number;
+  };
+}

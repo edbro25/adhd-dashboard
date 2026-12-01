@@ -1,0 +1,99 @@
+import express, { type NextFunction, type Request, type Response } from "express";
+import type { DB } from "./db";
+import * as repo from "./repo";
+import { HttpError } from "./repo";
+import { pauseTimer, resumeTimer, startTimer, stopTimer } from "./timer";
+import { getDashboard } from "./dashboard";
+import { getAnalytics } from "./analytics";
+import { listIntegrations } from "./integrations/registry";
+import { removeSampleData, resetAll, seedSampleData } from "./seed";
+import { dayKey } from "./time";
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const id = (req: Request) => {
+  const n = Number(req.params.id);
+  if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, "Invalid id");
+  return n;
+};
+
+export function apiRouter(db: DB) {
+  const r = express.Router();
+  r.use(express.json({ limit: "256kb" }));
+
+  // Every mutation responds with fresh dashboard data, so the UI updates in one round trip.
+  const dash = () => getDashboard(db);
+
+  r.get("/health", (_req, res) => res.json({ ok: true }));
+  r.get("/dashboard", (_req, res) => res.json(dash()));
+
+  // timer
+  r.post("/timer/start", (req, res) => {
+    startTimer(db, Number(req.body.projectId), req.body.taskId ?? null);
+    res.json(dash());
+  });
+  r.post("/timer/pause", (_req, res) => (pauseTimer(db), res.json(dash())));
+  r.post("/timer/resume", (_req, res) => (resumeTimer(db), res.json(dash())));
+  r.post("/timer/stop", (_req, res) => (stopTimer(db), res.json(dash())));
+
+  // projects
+  r.get("/projects", (req, res) => res.json(repo.listProjects(db, req.query.all === "1")));
+  r.post("/projects", (req, res) => res.status(201).json(repo.createProject(db, req.body)));
+  r.patch("/projects/:id", (req, res) => res.json(repo.updateProject(db, id(req), req.body)));
+  r.post("/projects/reorder", (req, res) => (repo.reorderProjects(db, req.body.ids), res.json({ ok: true })));
+  r.delete("/projects/:id", (req, res) => {
+    const t = repo.getTimer(db);
+    if (t.projectId === id(req)) stopTimer(db);
+    repo.deleteProject(db, id(req));
+    res.status(204).end();
+  });
+
+  // tasks
+  r.get("/tasks", (req, res) =>
+    res.json(repo.listTasks(db, { projectId: req.query.projectId ? Number(req.query.projectId) : undefined, status: req.query.status as any })),
+  );
+  r.post("/tasks", (req, res) => res.status(201).json(repo.createTask(db, req.body)));
+  r.patch("/tasks/:id", (req, res) => res.json(repo.updateTask(db, id(req), req.body)));
+  r.delete("/tasks/:id", (req, res) => (repo.deleteTask(db, id(req)), res.status(204).end()));
+
+  // time entries
+  r.post("/entries", (req, res) => res.status(201).json(repo.createManualEntry(db, req.body)));
+  r.delete("/entries/:id", (req, res) => (repo.deleteEntry(db, id(req)), res.status(204).end()));
+
+  // analytics: /analytics?from=YYYY-MM-DD&to=YYYY-MM-DD
+  r.get("/analytics", (req, res) => {
+    const to = String(req.query.to ?? dayKey(Date.now()));
+    const from = String(req.query.from ?? to);
+    if (!DAY_RE.test(from) || !DAY_RE.test(to) || from > to) throw new HttpError(400, "from/to must be YYYY-MM-DD and from ≤ to");
+    res.json(getAnalytics(db, from, to));
+  });
+
+  // settings
+  r.get("/settings", (_req, res) => res.json(repo.getSettings(db)));
+  r.patch("/settings", (req, res) => res.json(repo.updateSettings(db, req.body)));
+
+  // data management
+  r.post("/data/remove-sample", (_req, res) => (removeSampleData(db), res.json({ ok: true })));
+  r.post("/data/load-sample", (_req, res) => (removeSampleData(db), seedSampleData(db), res.json({ ok: true })));
+  r.post("/data/reset", (_req, res) => (resetAll(db), seedSampleData(db), res.json({ ok: true })));
+  r.get("/data/export", (_req, res) => {
+    res.setHeader("Content-Disposition", `attachment; filename="adhd-dashboard-${dayKey(Date.now())}.json"`);
+    res.json({
+      exportedAt: new Date().toISOString(),
+      projects: repo.listProjects(db, true),
+      tasks: repo.listTasks(db),
+      entries: repo.listEntries(db, 0, Date.now() + 1),
+      settings: repo.getSettings(db),
+    });
+  });
+
+  // integrations (descriptors only in Phase 1)
+  r.get("/integrations", (_req, res) => res.json(listIntegrations(db)));
+
+  r.use((_req, _res, next) => next(new HttpError(404, "Not found")));
+  r.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    const status = err instanceof HttpError ? err.status : 500;
+    if (status === 500) console.error(err);
+    res.status(status).json({ error: status === 500 ? "Internal error" : err.message });
+  });
+  return r;
+}

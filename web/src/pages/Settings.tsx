@@ -1,0 +1,104 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Download } from "lucide-react";
+import type { Settings } from "@shared/types";
+import { api, useApiMutation, useSettings } from "../lib/api";
+import { Button, Card, Input, Label, Segmented, Toggle } from "../components/ui";
+
+export default function SettingsPage() {
+  const { data: s } = useSettings();
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: (patch: Partial<Settings>) => api<Settings>("/settings", { method: "PATCH", json: patch }),
+    onSuccess: (d) => { qc.setQueryData(["settings"], d); qc.invalidateQueries({ queryKey: ["dashboard"] }); },
+  });
+  const removeSample = useApiMutation(() => api("/data/remove-sample", { method: "POST" }));
+  const loadSample = useApiMutation(() => api("/data/load-sample", { method: "POST" }));
+  const [goal, setGoal] = useState("");
+  useEffect(() => { if (s) setGoal(String(s.dailyGoalMinutes)); }, [s?.dailyGoalMinutes]);
+  if (!s) return null;
+  const n = s.notifications;
+  const setN = (patch: Partial<Settings["notifications"]>) => save.mutate({ notifications: { ...n, ...patch } });
+  const setType = (k: keyof Settings["notifications"]["types"], v: boolean) => setN({ types: { ...n.types, [k]: v } });
+  const perm = typeof Notification !== "undefined" ? Notification.permission : "unsupported";
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+
+      <Section title="Daily goal" desc="Combined time across all projects, not per project.">
+        <div className="flex items-center gap-2">
+          <Input type="number" min={0} max={1440} step={15} value={goal} onChange={(e) => setGoal(e.target.value)} className="w-28" aria-label="Daily goal minutes" />
+          <span className="text-sm text-muted">minutes ({(Number(goal) / 60 || 0).toFixed(1)} h)</span>
+          <Button variant="primary" size="sm" className="ml-auto" disabled={Number(goal) === s.dailyGoalMinutes} onClick={() => save.mutate({ dailyGoalMinutes: Number(goal) })}>Save</Button>
+        </div>
+      </Section>
+
+      <Section title="Appearance">
+        <Row label="Theme">
+          <Segmented value={s.theme} onChange={(theme) => save.mutate({ theme })} options={[{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }, { value: "system", label: "System" }]} />
+        </Row>
+        <Row label="Week starts on">
+          <Segmented value={String(s.weekStartsOn) as "0" | "1"} onChange={(v) => save.mutate({ weekStartsOn: Number(v) as 0 | 1 })} options={[{ value: "1", label: "Monday" }, { value: "0", label: "Sunday" }]} />
+        </Row>
+      </Section>
+
+      <Section title="Notifications" desc="Gentle nudges, never nagging. Quiet hours mute everything except celebrations.">
+        <Row label="Show nudges on the dashboard"><Toggle label="Nudges" checked={n.enabled} onChange={(v) => setN({ enabled: v })} /></Row>
+        <Row label="Desktop notifications" hint={perm === "denied" ? "Blocked in browser settings" : perm === "unsupported" ? "Not supported here" : undefined}>
+          {perm === "default" && n.browser ? (
+            <Button size="sm" onClick={() => Notification.requestPermission().then(() => setN({}))}>Allow in browser</Button>
+          ) : (
+            <Toggle label="Desktop notifications" checked={n.browser && perm === "granted"} onChange={async (v) => {
+              if (v && perm !== "granted") await Notification.requestPermission();
+              setN({ browser: v });
+            }} />
+          )}
+        </Row>
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <label><Label>Quiet hours start</Label><Input type="time" value={n.quietHoursStart} onChange={(e) => setN({ quietHoursStart: e.target.value })} /></label>
+          <label><Label>Quiet hours end</Label><Input type="time" value={n.quietHoursEnd} onChange={(e) => setN({ quietHoursEnd: e.target.value })} /></label>
+          <label><Label>Idle reminder after (min)</Label><Input type="number" min={15} step={15} value={n.idleReminderMinutes} onChange={(e) => setN({ idleReminderMinutes: Number(e.target.value) })} /></label>
+          <label><Label>"Almost there" at (min left)</Label><Input type="number" min={5} step={5} value={n.nearGoalMinutes} onChange={(e) => setN({ nearGoalMinutes: Number(e.target.value) })} /></label>
+        </div>
+        <div className="space-y-2.5 pt-2">
+          <Row label="Project not touched today"><Toggle label="Neglected project" checked={n.types.neglectedProject} onChange={(v) => setType("neglectedProject", v)} /></Row>
+          <Row label="Close to daily goal"><Toggle label="Near goal" checked={n.types.nearGoal} onChange={(v) => setType("nearGoal", v)} /></Row>
+          <Row label="Daily goal reached"><Toggle label="Goal reached" checked={n.types.goalReached} onChange={(v) => setType("goalReached", v)} /></Row>
+          <Row label="No progress for a while"><Toggle label="Idle" checked={n.types.idle} onChange={(v) => setType("idle", v)} /></Row>
+          <Row label="Projects piling up open tasks"><Toggle label="Open tasks" checked={n.types.openTasks} onChange={(v) => setType("openTasks", v)} /></Row>
+        </div>
+        <p className="text-xs text-faint">Weekly summaries and native macOS notifications arrive with the menu bar app in Phase 2.</p>
+      </Section>
+
+      <Section title="Your data" desc="Everything is stored in data/adhd-dashboard.db on this computer. Nothing is uploaded.">
+        <div className="flex flex-wrap gap-2">
+          <a href="/api/data/export"><Button size="sm"><Download size={13} /> Export JSON</Button></a>
+          <Button size="sm" onClick={() => confirm("Remove all sample time entries and sample tasks? Your own tracked time and projects stay.") && removeSample.mutate(undefined)}>Remove sample data</Button>
+          <Button size="sm" variant="ghost" onClick={() => loadSample.mutate(undefined)}>Reload sample data</Button>
+        </div>
+        {(removeSample.isSuccess || loadSample.isSuccess) && <p className="text-xs text-good">Done.</p>}
+      </Section>
+    </div>
+  );
+}
+
+function Section({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
+  return (
+    <Card className="space-y-4 p-5">
+      <div>
+        <h2 className="font-semibold">{title}</h2>
+        {desc && <p className="mt-0.5 text-sm text-muted">{desc}</p>}
+      </div>
+      {children}
+    </Card>
+  );
+}
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-sm">{label}{hint && <span className="ml-2 text-xs text-faint">{hint}</span>}</span>
+      {children}
+    </div>
+  );
+}

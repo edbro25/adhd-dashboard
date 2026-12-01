@@ -1,0 +1,69 @@
+# ADHD Dashboard
+
+**A local-first productivity command center for people juggling many projects.**
+
+ADHD Dashboard answers one question every time you open it: *what should I work on right now?*
+Track time across your projects with one click and see progress toward a combined daily goal.
+Get gentle nudges toward whatever you've neglected. Everything runs on your own machine, and your data never leaves it.
+
+- **One-click timers** per project. Start, pause, resume, stop. Only one timer runs at a time, and it survives restarts.
+- **A combined daily goal** (default 3 hours across *all* projects) with live progress, time remaining and a celebration when you hit it.
+- **Today's Focus** recommends which project to work on next and for how long, based on what you've actually tracked today.
+- **Project cards** show today, week, month and lifetime time, the current task and last activity.
+- **Tasks** per project, with a "current task" that shows on the card.
+- **Analytics**: day, week, month, year and custom ranges, all computed from real tracked time, never estimated.
+- **Nudges** ("You haven't worked on X today", "30 minutes to your goal") with quiet hours and per-type toggles.
+- **Dark mode by default**, light mode optional.
+- **Private by design**: one SQLite file on your disk, an API bound to `127.0.0.1`, no accounts, no telemetry.
+
+## Quick start
+
+Requires **Node.js 18.18+** (Node 20 or 22 LTS recommended: Node 18 is end-of-life, and the latest Vitest and React Router security releases need 20+).
+
+```bash
+git clone https://github.com/<you>/adhd-dashboard.git
+cd adhd-dashboard
+npm install
+npm run dev
+```
+
+Open **http://localhost:3000**. On first run the app creates five example projects with ~10 weeks of sample history so every chart has something to show.
+Remove the sample data any time in **Settings → Your data** (your own tracked time is never touched).
+
+### Daily use (production mode)
+
+```bash
+npm run build
+npm start          # serves the dashboard and API together on http://localhost:3000
+```
+
+### Configuration
+
+Copy `.env.example` to `.env` to change ports, the database location, or to start without sample data (`SEED_SAMPLE_DATA=false`).
+Your goal, theme, notifications and projects are configured in the app.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Vite on :3000 plus the API on :3011 with hot reload |
+| `npm run build` | Type-check and build the UI into `dist/` |
+| `npm start` | Serve the built UI and API on :3000 |
+| `npm test` | Unit tests (timer state machine, day math, analytics, Today's Focus) |
+| `npm run seed` | **Wipe** the database and reload sample data |
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): stack, data model, local-first design, how Today's Focus and the score work
+- [Roadmap](docs/ROADMAP.md): Phase 1 (this) → macOS menu bar → integrations → AI assistant
+- [Writing an integration](docs/INTEGRATIONS.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Privacy
+
+Your productivity data is yours. It lives in `data/adhd-dashboard.db`, which is git-ignored, and the server only listens on localhost.
+Integrations are opt-in and read-only by default. They will never send, archive or delete anything without your explicit approval.
+
+## License
+
+[MIT](LICENSE)
