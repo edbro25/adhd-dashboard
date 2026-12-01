@@ -9,10 +9,23 @@ export interface Profile {
   name: string;
   assistantName: string;
   assistantEmoji: string;
+  /** Your own picture for the assistant: a small square image as a data URL (resized in the browser), or "". */
+  assistantAvatar: string;
   personality: Personality;
 }
 
-export const DEFAULT_PROFILE: Profile = { name: "", assistantName: "Juno", assistantEmoji: "🦉", personality: "calm" };
+export const DEFAULT_PROFILE: Profile = { name: "", assistantName: "Juno", assistantEmoji: "🦉", assistantAvatar: "", personality: "calm" };
+
+/** Uploaded avatars are resized to this square in the browser before saving. */
+export const AVATAR_SIZE = 256;
+/** Largest stored avatar (characters of data URL), well under the API's 256 KB request limit. */
+export const AVATAR_MAX = 200_000;
+const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** True for a data URL we're willing to store and show as an <img> (raster formats only: no SVG, no scripts). */
+export function isValidAvatar(v: string): boolean {
+  return v.length <= AVATAR_MAX && AVATAR_RE.test(v);
+}
 
 export const ASSISTANT_EMOJIS = ["🦉", "🦊", "🐢", "🐙", "🤖", "🌱", "⚡️", "🌙", "🐝", "🦄"];
 
@@ -166,6 +179,8 @@ export function normalizeProfile(patch: Partial<Profile>, base: Profile = DEFAUL
     name: clean(next.name, 40),
     assistantName: clean(next.assistantName, 24) || DEFAULT_PROFILE.assistantName,
     assistantEmoji: clean(next.assistantEmoji, 8),
+    // Never truncate an image (that corrupts it): anything that isn't a small PNG/JPEG/WebP data URL is dropped.
+    assistantAvatar: typeof next.assistantAvatar === "string" && isValidAvatar(next.assistantAvatar) ? next.assistantAvatar : "",
     personality: next.personality in PERSONALITIES ? next.personality : DEFAULT_PROFILE.personality,
   };
 }

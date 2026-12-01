@@ -54,10 +54,29 @@ describe("assistant profile and personality", () => {
   });
 
   it("the AI persona paragraph names both of you and keeps the rules", () => {
-    const text = personaPrompt({ name: "Ed", assistantName: "Juno", assistantEmoji: "🦉", personality: "coach" });
+    const text = personaPrompt({ name: "Ed", assistantName: "Juno", assistantEmoji: "🦉", assistantAvatar: "", personality: "coach" });
     expect(text).toContain("Your name is Juno 🦉.");
     expect(text).toContain("The user's name is Ed");
     expect(text).toContain(PERSONALITIES.coach.prompt);
     expect(personaPrompt(DEFAULT_PROFILE)).not.toContain("user's name");
+  });
+});
+
+describe("assistant avatar photo", () => {
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  it("accepts small PNG/JPEG/WebP data URLs only", async () => {
+    const { isValidAvatar } = await import("./persona");
+    expect(isValidAvatar(png)).toBe(true);
+    expect(isValidAvatar(png.replace("image/png", "image/webp"))).toBe(true);
+    expect(isValidAvatar("data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+")).toBe(false); // SVG can carry script
+    expect(isValidAvatar("javascript:alert(1)")).toBe(false);
+    expect(isValidAvatar("https://example.com/me.png")).toBe(false); // no remote images (tracking)
+    expect(isValidAvatar(`data:image/png;base64,${"A".repeat(200_001)}`)).toBe(false);
+    expect(isValidAvatar('data:image/png;base64,AAAA" onerror="alert(1)')).toBe(false);
+  });
+  it("normalizing keeps a valid photo intact and drops anything else", () => {
+    expect(normalizeProfile({ assistantAvatar: png }).assistantAvatar).toBe(png);
+    expect(normalizeProfile({ assistantAvatar: "data:image/gif;base64,R0lGOD" }).assistantAvatar).toBe("");
+    expect(normalizeProfile({ name: "Ed" }, { ...DEFAULT_PROFILE, assistantAvatar: png }).assistantAvatar).toBe(png); // other edits keep it
   });
 });

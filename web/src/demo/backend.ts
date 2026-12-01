@@ -37,7 +37,7 @@ function db(): Promise<DB> {
 
 /** Sample calendar, email, GitHub and AI data so the Phase 3–4 screens have something to show. */
 function seedDemoExtras(d: DB, now: number) {
-  repo.updateSettings(d, { profile: { name: "Alex", assistantName: "Juno", assistantEmoji: "🦉", personality: "cheerful" } });
+  repo.updateSettings(d, { profile: { name: "Alex", assistantName: "Juno", assistantEmoji: "🦉", assistantAvatar: "", personality: "cheerful" } });
   const today = startOfDay(now);
   const at = (dayOffset: number, h: number, m = 0) => addDays(today, dayOffset) + h * HOUR + m * MIN;
   const nextHour = Math.ceil(now / HOUR) * HOUR;

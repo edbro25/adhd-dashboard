@@ -133,12 +133,30 @@ describe("profile settings", () => {
     const { getSettings, updateSettings } = await import("./repo");
     const { buildInsights } = await import("./dashboard");
     const db = openDb(":memory:");
-    expect(getSettings(db).profile).toEqual({ name: "", assistantName: "Juno", assistantEmoji: "🦉", personality: "calm" });
+    expect(getSettings(db).profile).toEqual({ name: "", assistantName: "Juno", assistantEmoji: "🦉", assistantAvatar: "", personality: "calm" });
     updateSettings(db, { profile: { name: " Ed ", personality: "cheerful" } as never });
     expect(getSettings(db).profile).toMatchObject({ name: "Ed", assistantName: "Juno", personality: "cheerful" });
     updateSettings(db, { profile: { assistantName: "Pip" } as never }); // partial update keeps the rest
     expect(getSettings(db).profile).toMatchObject({ name: "Ed", assistantName: "Pip", personality: "cheerful" });
     const insights = buildInsights(getSettings(db), [], 200 * 60_000, null, false, 0, new Date().setHours(13, 0, 0, 0));
     expect(insights.find((i) => i.kind === "goalReached")?.message).toBe("You hit your daily goal, Ed! 🎉 Anything more is a bonus.");
+  });
+});
+
+describe("assistant avatar photo", () => {
+  it("saves a valid photo, refuses anything else with a clear message, and never sends it to the AI", async () => {
+    const { openDb } = await import("./db");
+    const { getSettings, updateSettings } = await import("./repo");
+    const { buildContext } = await import("./ai/context");
+    const db = openDb(":memory:");
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    updateSettings(db, { profile: { name: "Ed", assistantAvatar: png } as never });
+    expect(getSettings(db).profile.assistantAvatar).toBe(png);
+    expect(() => updateSettings(db, { profile: { assistantAvatar: "data:image/svg+xml;base64,PHN2Zz4=" } as never })).toThrow(/PNG, JPEG or WebP/);
+    expect(getSettings(db).profile.assistantAvatar).toBe(png); // unchanged after a refused upload
+    updateSettings(db, { profile: { assistantAvatar: "" } as never });
+    expect(getSettings(db).profile.assistantAvatar).toBe(""); // remove photo
+    updateSettings(db, { profile: { assistantAvatar: png } as never });
+    expect(JSON.stringify(buildContext(db, { tasks: true, calendar: true, github: true, email: true }))).not.toContain("base64");
   });
 });

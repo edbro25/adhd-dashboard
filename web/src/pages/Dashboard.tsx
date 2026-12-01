@@ -4,6 +4,7 @@ import { Bell, Bot, CalendarDays, Check, CheckCircle2, CircleDot, Flame, GitComm
 import type { Project } from "@shared/types";
 import { api, useApiMutation, useDashboard, useIntegrations, useTimer, useProfile } from "../lib/api";
 import { assistantLine, greeting } from "@shared/persona";
+import { AssistantAvatar } from "../components/AssistantAvatar";
 import { useLiveDashboard, type LiveDashboard } from "../lib/live";
 import { fmtDuration, fmtRelative, fmtTime, pct } from "../lib/format";
 import { Button, Card, Dot, Empty, Input, Ring, SectionTitle, cn } from "../components/ui";
@@ -97,13 +98,15 @@ function Header({ live }: { live: LiveDashboard }) {
   );
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-sm text-muted">{d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{greeting(d.getHours(), profile.name)}</h1>
-        <p className="mt-2 flex items-center gap-2 text-sm text-muted">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-base" aria-hidden>{profile.assistantEmoji || "✨"}</span>
-          <span><span className="font-medium text-fg">{profile.assistantName}:</span> {line}</span>
-        </p>
+      <div className="flex min-w-0 items-center gap-4">
+        <AssistantAvatar className="h-14 w-14 text-3xl shadow-lg shadow-black/25 sm:h-[72px] sm:w-[72px] sm:text-4xl" />
+        <div className="min-w-0">
+          <p className="text-sm text-muted">{d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight sm:text-3xl">{greeting(d.getHours(), profile.name)}</h1>
+          <p className="mt-1 text-sm text-muted">
+            <span className="font-medium text-fg">{profile.assistantName}:</span> {line}
+          </p>
+        </div>
       </div>
       <div className="flex gap-6 text-right">
         <Kpi label="Tracked today" value={fmtDuration(live.todayMs)} />

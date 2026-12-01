@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ExternalLink, Pause, Play, Plus, Sparkles, Square } from "lucide-react";
 import { api, queryClient, useApiMutation, useDashboard, useProfile, useTimer } from "../lib/api";
 import { greeting } from "@shared/persona";
+import { AssistantAvatar } from "../components/AssistantAvatar";
 import { useLiveDashboard } from "../lib/live";
 import { fmtClock, fmtDuration, fmtTime, pct } from "../lib/format";
 import { Button, cn, Dot, Progress } from "../components/ui";
@@ -93,7 +94,14 @@ export default function MenuBar() {
       <div className="px-4 pb-3 pt-4">
         <div className="flex items-baseline justify-between">
           <span className="text-xs text-muted" title={new Date(live.liveNow).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}>
-            {profile.name ? `${profile.assistantEmoji ? `${profile.assistantEmoji} ` : ""}${greeting(new Date(live.liveNow).getHours(), profile.name)}` : new Date(live.liveNow).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}
+            {profile.name ? (
+              <span className="inline-flex items-center gap-1.5">
+                <AssistantAvatar size={18} />
+                {greeting(new Date(live.liveNow).getHours(), profile.name)}
+              </span>
+            ) : (
+              new Date(live.liveNow).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })
+            )}
           </span>
           <span className={cn("tabular text-xs", done ? "font-medium text-good" : "text-muted")}>
             {done ? "Goal reached" : `${fmtDuration(goalMs - live.todayMs)} to go`}

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import type { Settings } from "@shared/types";
 import type { RemoteStatus } from "../../../server/remote";
-import { ASSISTANT_EMOJIS, PERSONALITIES, assistantLine, greeting, type Personality, type Profile } from "@shared/persona";
+import { ASSISTANT_EMOJIS, AVATAR_SIZE, PERSONALITIES, assistantLine, greeting, isValidAvatar, type Personality, type Profile } from "@shared/persona";
+import { AssistantAvatar } from "../components/AssistantAvatar";
 import { api, useApiMutation, useSettings } from "../lib/api";
 import { Button, Card, cn, Input, Label, Segmented, Toggle } from "../components/ui";
 
@@ -122,6 +123,9 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
 /** Your name, and the assistant's name, emoji and personality, with a live preview of how it greets you. */
 function ProfileSection({ profile, save, goalMin }: { profile: Profile; save: (p: Partial<Profile>) => void; goalMin: number }) {
   const [name, setName] = useState(profile.name);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [assistant, setAssistant] = useState(profile.assistantName);
   useEffect(() => setName(profile.name), [profile.name]);
   useEffect(() => setAssistant(profile.assistantName), [profile.assistantName]);
@@ -147,19 +151,57 @@ function ProfileSection({ profile, save, goalMin }: { profile: Profile; save: (p
 
       <div className="space-y-1.5">
         <Label>Avatar</Label>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Assistant avatar">
-          {ASSISTANT_EMOJIS.map((e) => (
-            <button
-              key={e}
-              role="radio"
-              aria-checked={profile.assistantEmoji === e}
-              onClick={() => save({ assistantEmoji: e })}
-              className={cn("grid h-10 w-10 place-items-center rounded-full bg-raised text-xl transition", profile.assistantEmoji === e ? "ring-2 ring-accent" : "opacity-70 hover:opacity-100")}
-            >
-              {e}
+        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Assistant avatar">
+          {profile.assistantAvatar && (
+            <button role="radio" aria-checked className="rounded-full ring-2 ring-accent" title="Your photo">
+              <AssistantAvatar size={40} profile={profile} />
             </button>
-          ))}
+          )}
+          {ASSISTANT_EMOJIS.map((e) => {
+            const on = !profile.assistantAvatar && profile.assistantEmoji === e;
+            return (
+              <button
+                key={e}
+                role="radio"
+                aria-checked={on}
+                onClick={() => save({ assistantEmoji: e, assistantAvatar: "" })}
+                className={cn("grid h-10 w-10 place-items-center rounded-full bg-raised text-xl transition", on ? "ring-2 ring-accent" : "opacity-70 hover:opacity-100")}
+              >
+                {e}
+              </button>
+            );
+          })}
         </div>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <Button size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
+            <Upload size={13} /> {uploading ? "Preparing…" : profile.assistantAvatar ? "Change photo" : "Upload your own"}
+          </Button>
+          {profile.assistantAvatar && (
+            <Button size="sm" variant="ghost" onClick={() => save({ assistantAvatar: "" })}>Remove photo</Button>
+          )}
+          <span className="text-xs text-faint">Square works best. Stays on this Mac; never sent to the AI.</span>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/heic,image/heif,image/*"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              setUploadError(null);
+              setUploading(true);
+              try {
+                save({ assistantAvatar: await toAvatar(file) });
+              } catch (err) {
+                setUploadError((err as Error).message);
+              } finally {
+                setUploading(false);
+              }
+            }}
+          />
+        </div>
+        {uploadError && <p role="alert" className="text-xs text-red-500">{uploadError}</p>}
       </div>
 
       <div className="space-y-1.5">
@@ -183,14 +225,43 @@ function ProfileSection({ profile, save, goalMin }: { profile: Profile; save: (p
 
       <div className="rounded-xl bg-raised/60 p-4" aria-live="polite">
         <p className="text-[11px] uppercase tracking-wider text-faint">Preview</p>
-        <p className="mt-1 text-xl font-semibold tracking-tight">{greeting(hour, draft.name)}</p>
-        <p className="mt-1.5 flex items-center gap-2 text-sm text-muted">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-panel text-base" aria-hidden>{draft.assistantEmoji || "✨"}</span>
-          <span><span className="font-medium text-fg">{draft.assistantName}:</span> {sample(draft.personality)}</span>
-        </p>
+        <div className="mt-2 flex items-center gap-3">
+          <AssistantAvatar profile={draft} className="h-14 w-14 text-3xl shadow-lg shadow-black/25" />
+          <div className="min-w-0">
+            <p className="text-xl font-semibold tracking-tight">{greeting(hour, draft.name)}</p>
+            <p className="mt-0.5 text-sm text-muted"><span className="font-medium text-fg">{draft.assistantName}:</span> {sample(draft.personality)}</p>
+          </div>
+        </div>
       </div>
     </Section>
   );
+}
+
+/** Center-crops an image file to a square and shrinks it to AVATAR_SIZE, as a small data URL the server accepts. */
+async function toAvatar(file: File): Promise<string> {
+  if (file.size > 25 * 1024 * 1024) throw new Error("That image is too large. Pick one under 25 MB.");
+  let img: ImageBitmap | HTMLImageElement;
+  try {
+    img = await createImageBitmap(file);
+  } catch {
+    img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Couldn't read that image. Try a PNG or JPEG."));
+      el.src = URL.createObjectURL(file);
+    });
+  }
+  const side = Math.min(img.width, img.height);
+  const canvas = Object.assign(document.createElement("canvas"), { width: AVATAR_SIZE, height: AVATAR_SIZE });
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+  // WebP is smallest; browsers that can't encode it hand back PNG, so fall back to JPEG if that's too big.
+  for (const [type, q] of [["image/webp", 0.86], ["image/png", undefined], ["image/jpeg", 0.86], ["image/jpeg", 0.7]] as const) {
+    const url = canvas.toDataURL(type, q);
+    if (url.startsWith(`data:${type}`) && isValidAvatar(url)) return url;
+  }
+  throw new Error("Couldn't make that image small enough. Try a different one.");
 }
 
 const GUIDE = "https://github.com/edbro25/adhd-dashboard/blob/main/docs/REMOTE_ACCESS.md";
