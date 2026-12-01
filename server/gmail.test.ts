@@ -110,7 +110,10 @@ const subjects = (list: { subject: string }[]) => list.map((t) => t.subject);
 
 beforeEach(() => {
   db = openDb(":memory:");
-  now = Date.now();
+  // A fixed 2 pm local time: dashboard nudges depend on the hour (quiet hours start at night), so a real clock made this flaky.
+  const d = new Date();
+  d.setHours(14, 0, 0, 0);
+  now = d.getTime();
   g = fakeGmail(now);
   ["SPAT", "Walmart", "Wonder Create"].forEach((name) => createProject(db, { name }));
   const app = express();

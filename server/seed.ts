@@ -54,7 +54,8 @@ export function seedSampleData(db: DB, now = Date.now(), days = 75) {
       titles.forEach((title, i) => {
         const done = i >= titles.length - 2 && i > 0;
         const created = addDays(today0, -Math.floor(10 + rand() * 40));
-        const completed = done ? addDays(today0, -Math.floor(rand() * 9)) + (9 + rand() * 8) * 60 * MIN : null;
+        let completed = done ? addDays(today0, -Math.floor(rand() * 9)) + (9 + rand() * 8) * 60 * MIN : null;
+        if (completed !== null && completed > now) completed -= 86_400_000; // never "completed" later today
         insTask.run(p.id, title, done ? "done" : i === 0 ? "doing" : "todo", i === 0 ? 1 : 0, created, completed);
       });
       // Some older completed tasks to fill analytics.

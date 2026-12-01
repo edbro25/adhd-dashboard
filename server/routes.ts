@@ -138,7 +138,7 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
     const { projectId, done } = req.body ?? {};
     if (projectId !== undefined && projectId !== null && !(Number.isInteger(projectId) && projectId > 0)) throw new HttpError(400, "projectId must be a project id or null");
     if (done !== undefined && typeof done !== "boolean") throw new HttpError(400, "done must be true or false");
-    updateThread(db, req.params.threadId, { projectId, done });
+    updateThread(db, req.params.threadId, { projectId, done }, (integrationOptions.now ?? Date.now)());
     res.json(dash());
   });
   r.patch("/calendar/events/:eventId", (req, res) => {
