@@ -138,8 +138,15 @@ export interface IntegrationInfo {
   status: "disconnected" | "connecting" | "connected" | "error";
   lastSyncAt: number | null;
   lastError: string | null;
-  account: string | null; // e.g. the connected Google account email
-  calendars?: { id: string; name: string; color: string | null; selected: boolean }[];
+  account: string | null; // first connected account's email (summary)
+  accounts?: IntegrationAccount[]; // every connected account (multi-account integrations)
+}
+
+export interface IntegrationAccount {
+  id: string; // stable key, e.g. the Google account email
+  email: string;
+  error: string | null; // e.g. "access expired": this account needs reconnecting
+  calendars: { id: string; name: string; color: string | null; selected: boolean; duplicateOf?: string }[];
 }
 
 export interface AnalyticsDay {

@@ -48,7 +48,14 @@ export interface IncomingEvent {
  * Replace the integration's events inside [from, to) with `events`.
  * Manual project links survive re-syncs; auto links are recomputed (so renaming a project re-matches).
  */
-export function replaceEvents(db: DB, integrationId: string, calendarIds: string[], from: number, to: number, events: IncomingEvent[], now: number) {
+/**
+ * @param fetchedCalendarIds calendars fetched successfully in this sync: unseen events inside the window are deleted.
+ * @param retainCalendarIds  calendars to keep (fetched + ones whose account failed this time). Anything else is removed.
+ */
+export function replaceEvents(
+  db: DB, integrationId: string, fetchedCalendarIds: string[], retainCalendarIds: string[],
+  from: number, to: number, events: IncomingEvent[], now: number,
+) {
   const projects = listProjects(db);
   const upsert = db.prepare(`
     INSERT INTO calendar_events (id, integration_id, calendar_id, title, start_at, end_at, all_day, location, html_link, project_id, project_source, synced_at)
@@ -66,12 +73,13 @@ export function replaceEvents(db: DB, integrationId: string, calendarIds: string
     }
     // Anything in the window we didn't just receive was deleted upstream, or its calendar was deselected.
     const seen = new Set(events.map((e) => e.id));
-    const keepCalendars = new Set(calendarIds);
+    const fetched = new Set(fetchedCalendarIds);
+    const keepCalendars = new Set(retainCalendarIds);
     const del = db.prepare("DELETE FROM calendar_events WHERE id = ?");
     const existing = db.prepare("SELECT id, calendar_id, start_at, end_at FROM calendar_events WHERE integration_id = ?").all(integrationId) as Row[];
     for (const r of existing) {
       const inWindow = r.start_at < to && r.end_at > from;
-      if (!keepCalendars.has(r.calendar_id) || (inWindow && !seen.has(r.id))) del.run(r.id);
+      if (!keepCalendars.has(r.calendar_id) || (inWindow && fetched.has(r.calendar_id) && !seen.has(r.id))) del.run(r.id);
     }
   })();
 }

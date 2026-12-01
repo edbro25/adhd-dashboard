@@ -116,7 +116,7 @@ export function listIntegrations(db: DB, opts: RegistryOptions = {}): Integratio
       lastSyncAt: rows.get(i.id)?.last_sync_at ?? null,
       lastError: rows.get(i.id)?.last_error ?? null,
       account: (details.account as string | null) ?? null,
-      calendars: details.calendars as IntegrationInfo["calendars"],
+      accounts: details.accounts as IntegrationInfo["accounts"],
     };
   });
 }

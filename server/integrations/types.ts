@@ -43,10 +43,12 @@ export interface Integration {
   /** false = descriptor only ("coming soon"). */
   available: boolean;
   /** Begin auth. Returns a URL to open (OAuth) or null when no redirect is needed. */
-  connect(ctx: IntegrationContext): Promise<{ authUrl: string | null }>;
+  /** `account` pre-selects an existing account when reconnecting it. */
+  connect(ctx: IntegrationContext, opts?: { account?: string }): Promise<{ authUrl: string | null }>;
   /** OAuth redirect handler. */
   handleCallback?(ctx: IntegrationContext, params: URLSearchParams): Promise<void>;
-  disconnect(ctx: IntegrationContext): Promise<void>;
+  /** Disconnect one account (multi-account plugins) or everything when `account` is omitted. */
+  disconnect(ctx: IntegrationContext, opts?: { account?: string }): Promise<void>;
   /** Pull fresh data. Must be idempotent and safe to retry. */
   sync(ctx: IntegrationContext): Promise<SyncResult>;
   /** Safe, non-secret details for the UI (account name, calendar list…). Never return tokens. */

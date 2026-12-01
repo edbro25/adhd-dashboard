@@ -1,9 +1,14 @@
-// Google Calendar integration: read-only. Shows upcoming meetings, links events to projects,
-// and lets the dashboard compare scheduled time with tracked time.
+// Google Calendar integration: read-only, any number of Google accounts.
+// Shows upcoming meetings, links events to projects, and lets the dashboard compare scheduled time with tracked time.
+//
+// Stored config (integrations.config, never sent to the browser):
+//   { accounts: [{ id, email, tokens, calendars, error }] }
+// Synced events use calendar_id = "<accountId>|<googleCalendarId>" so accounts never collide.
 import { clearEvents, replaceEvents, type IncomingEvent } from "../calendar";
 import { addDays, startOfDay } from "../time";
 import { exchangeCode, OAuthError, refreshTokens, revoke, startAuth, takePending, type GoogleTokens } from "./googleOAuth";
 import type { Integration, IntegrationContext } from "./types";
+import type { IntegrationAccount } from "../../shared/types";
 
 const ID = "google-calendar";
 const API = "https://www.googleapis.com/calendar/v3";
@@ -17,10 +22,46 @@ interface CalendarInfo {
   color: string | null;
   selected: boolean;
 }
+interface Account {
+  id: string; // lower-cased email
+  email: string;
+  tokens: GoogleTokens;
+  calendars: CalendarInfo[];
+  error: string | null;
+}
 interface Config {
+  accounts?: Account[];
+  // legacy single-account shape (before multi-account support)
   tokens?: GoogleTokens;
   account?: string | null;
   calendars?: CalendarInfo[];
+}
+
+const calKey = (accountId: string, calendarId: string) => `${accountId}|${calendarId}`;
+/** "primary" is an alias that means a different calendar in every account; the account's email is its real id. */
+const identity = (acct: { email: string }, calendarId: string) => (calendarId === "primary" ? acct.email.toLowerCase() : calendarId.toLowerCase());
+
+/** Read accounts, upgrading the old single-account config in place (keeps event links). */
+function accounts(ctx: IntegrationContext): Account[] {
+  const cfg = ctx.getConfig<Config>();
+  if (cfg.accounts) return cfg.accounts;
+  if (!cfg.tokens) return [];
+  const email = cfg.account ?? "google-account";
+  const acct: Account = { id: email.toLowerCase(), email, tokens: cfg.tokens, calendars: cfg.calendars ?? [], error: null };
+  const prefix = `${ID}:`;
+  ctx.db
+    .prepare(
+      `UPDATE calendar_events SET calendar_id = ? || '|' || calendar_id, id = ? || ? || '|' || substr(id, ?)
+       WHERE integration_id = ? AND instr(calendar_id, '|') = 0`,
+    )
+    .run(acct.id, prefix, acct.id, prefix.length + 1, ID);
+  ctx.replaceConfig({ accounts: [acct] });
+  return [acct];
+}
+
+function save(ctx: IntegrationContext, list: Account[]) {
+  ctx.replaceConfig({ accounts: list });
+  ctx.setStatus(list.length ? "connected" : "disconnected", list.find((a) => a.error)?.error ?? null);
 }
 
 function creds(ctx: IntegrationContext) {
@@ -30,27 +71,26 @@ function creds(ctx: IntegrationContext) {
   return { clientId, clientSecret };
 }
 
-/** A valid access token, refreshing it when it's about to expire. */
-async function accessToken(ctx: IntegrationContext): Promise<string> {
-  const cfg = ctx.getConfig<Config>();
-  if (!cfg.tokens) throw new OAuthError("Google Calendar isn't connected. Click Reconnect.", "not_connected");
-  if (cfg.tokens.expiresAt - 60_000 > ctx.now()) return cfg.tokens.accessToken;
-  if (!cfg.tokens.refreshToken) throw new OAuthError("Google access expired. Reconnect Google Calendar.", "invalid_grant");
+/** A valid access token for one account, refreshing it when it's about to expire. Mutates `acct.tokens`. */
+async function accessToken(ctx: IntegrationContext, acct: Account): Promise<string> {
+  if (acct.tokens.expiresAt - 60_000 > ctx.now()) return acct.tokens.accessToken;
+  if (!acct.tokens.refreshToken) throw new OAuthError(`Google access for ${acct.email} expired. Reconnect it.`, "invalid_grant");
   try {
-    const tokens = await refreshTokens(ctx.fetch, { refreshToken: cfg.tokens.refreshToken, ...creds(ctx), now: ctx.now() });
-    ctx.setConfig({ tokens });
-    return tokens.accessToken;
+    acct.tokens = await refreshTokens(ctx.fetch, { refreshToken: acct.tokens.refreshToken, ...creds(ctx), now: ctx.now() });
+    return acct.tokens.accessToken;
   } catch (e) {
     if (e instanceof OAuthError && e.code === "invalid_grant")
-      throw new OAuthError("Google access expired or was revoked. Reconnect Google Calendar. (Apps in Google's “Testing” mode must reconnect every 7 days.)", "invalid_grant");
+      throw new OAuthError(
+        `Google access for ${acct.email} expired or was revoked. Reconnect it. (Apps in Google's “Testing” mode must reconnect every 7 days.)`,
+        "invalid_grant",
+      );
     throw e;
   }
 }
 
-async function get<T>(ctx: IntegrationContext, path: string, params: Record<string, string> = {}): Promise<T> {
-  const token = await accessToken(ctx);
-  const url = `${API}${path}?${new URLSearchParams(params)}`;
-  const res = await ctx.fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+async function get<T>(ctx: IntegrationContext, acct: Account, path: string, params: Record<string, string> = {}): Promise<T> {
+  const token = await accessToken(ctx, acct);
+  const res = await ctx.fetch(`${API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } });
   const json = (await res.json().catch(() => ({}))) as any;
   if (!res.ok) throw new Error(json?.error?.message ?? `Google Calendar API error (${res.status})`);
   return json as T;
@@ -66,12 +106,12 @@ function parseWhen(w: { dateTime?: string; date?: string } | undefined): { t: nu
   return null;
 }
 
-async function listCalendars(ctx: IntegrationContext): Promise<CalendarInfo[]> {
-  const prev = new Map((ctx.getConfig<Config>().calendars ?? []).map((c) => [c.id, c.selected]));
+async function listCalendars(ctx: IntegrationContext, acct: Account): Promise<CalendarInfo[]> {
+  const prev = new Map(acct.calendars.map((c) => [c.id, c.selected]));
   const out: CalendarInfo[] = [];
   let pageToken: string | undefined;
   do {
-    const page = await get<{ items?: any[]; nextPageToken?: string }>(ctx, "/users/me/calendarList", { minAccessRole: "reader", ...(pageToken ? { pageToken } : {}) });
+    const page = await get<{ items?: any[]; nextPageToken?: string }>(ctx, acct, "/users/me/calendarList", { minAccessRole: "reader", ...(pageToken ? { pageToken } : {}) });
     for (const c of page.items ?? [])
       out.push({
         id: c.id,
@@ -85,11 +125,12 @@ async function listCalendars(ctx: IntegrationContext): Promise<CalendarInfo[]> {
   return out.sort((a, b) => Number(b.selected) - Number(a.selected) || a.name.localeCompare(b.name));
 }
 
-async function listCalendarEvents(ctx: IntegrationContext, calendarId: string, from: number, to: number): Promise<IncomingEvent[]> {
+async function listCalendarEvents(ctx: IntegrationContext, acct: Account, calendarId: string, from: number, to: number): Promise<IncomingEvent[]> {
   const out: IncomingEvent[] = [];
+  const key = calKey(acct.id, calendarId);
   let pageToken: string | undefined;
   do {
-    const page = await get<{ items?: any[]; nextPageToken?: string }>(ctx, `/calendars/${encodeURIComponent(calendarId)}/events`, {
+    const page = await get<{ items?: any[]; nextPageToken?: string }>(ctx, acct, `/calendars/${encodeURIComponent(calendarId)}/events`, {
       timeMin: new Date(from).toISOString(),
       timeMax: new Date(to).toISOString(),
       singleEvents: "true", // expand recurring events
@@ -99,15 +140,14 @@ async function listCalendarEvents(ctx: IntegrationContext, calendarId: string, f
     });
     for (const e of page.items ?? []) {
       if (e.status === "cancelled") continue;
-      // Skip events the user declined.
-      if (e.attendees?.some((a: any) => a.self && a.responseStatus === "declined")) continue;
+      if (e.attendees?.some((a: any) => a.self && a.responseStatus === "declined")) continue; // declined
       const s = parseWhen(e.start);
       const en = parseWhen(e.end);
       if (!s || !en || !(en.t > s.t)) continue;
       out.push({
-        id: `${ID}:${calendarId}:${e.id}`,
+        id: `${ID}:${key}:${e.id}`,
         integrationId: ID,
-        calendarId,
+        calendarId: key,
         title: e.summary?.trim() || "(No title)",
         startAt: s.t,
         endAt: en.t,
@@ -127,22 +167,23 @@ export const googleCalendar: Integration = {
   category: "calendar",
   phase: 3,
   available: true,
-  description: "See upcoming meetings, link events to projects, and compare scheduled time with what you actually tracked.",
+  description: "See upcoming meetings from one or more Google accounts, link events to projects, and compare scheduled time with what you actually tracked.",
   scopes: [
     { id: "calendar.readonly", description: "Read your calendars and events" },
-    { id: "email", description: "See your Google account's email address, to show which account is connected" },
+    { id: "email", description: "See each Google account's email address, to tell accounts apart" },
   ],
   requiredEnv: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
 
-  async connect(ctx) {
+  async connect(ctx, opts) {
     const { clientId } = creds(ctx);
-    ctx.setStatus("connecting");
-    return { authUrl: startAuth({ integrationId: ID, clientId, redirectUri: ctx.redirectUri, scopes: SCOPES, now: ctx.now() }).authUrl };
+    if (!accounts(ctx).length) ctx.setStatus("connecting");
+    return { authUrl: startAuth({ integrationId: ID, clientId, redirectUri: ctx.redirectUri, scopes: SCOPES, now: ctx.now(), loginHint: opts?.account }).authUrl };
   },
 
   async handleCallback(ctx, params) {
+    const list = accounts(ctx);
     if (params.get("error")) {
-      ctx.setStatus("disconnected");
+      if (!list.length) ctx.setStatus("disconnected");
       throw new OAuthError(params.get("error") === "access_denied" ? "You cancelled the Google sign-in." : `Google returned an error: ${params.get("error")}`, "denied");
     }
     const verifier = takePending(params.get("state"), ID, ctx.now());
@@ -152,40 +193,97 @@ export const googleCalendar: Integration = {
     if (!t.scope.includes("calendar.readonly"))
       throw new OAuthError("Calendar access wasn't granted. Connect again and tick the calendar permission.", "scope");
     const { email, ...tokens } = t;
-    ctx.replaceConfig({ tokens, account: email });
-    ctx.setStatus("connected");
+    const address = email ?? `google-account-${list.length + 1}`;
+    const id = address.toLowerCase();
+    const existing = list.find((a) => a.id === id);
+    if (existing) {
+      // Reconnecting an account: fresh tokens, keep its calendar choices and event links.
+      existing.tokens = { ...tokens, refreshToken: tokens.refreshToken ?? existing.tokens.refreshToken };
+      existing.error = null;
+    } else {
+      list.push({ id, email: address, tokens, calendars: [], error: null });
+    }
+    save(ctx, list);
   },
 
-  async disconnect(ctx) {
-    const cfg = ctx.getConfig<Config>();
-    const token = cfg.tokens?.refreshToken ?? cfg.tokens?.accessToken;
-    if (token) await revoke(ctx.fetch, token);
-    ctx.replaceConfig({});
-    clearEvents(ctx.db, ID);
-    ctx.setStatus("disconnected");
+  async disconnect(ctx, opts) {
+    const list = accounts(ctx);
+    const gone = opts?.account ? list.filter((a) => a.id === opts.account) : list;
+    if (opts?.account && !gone.length) throw new OAuthError("That account isn't connected.", "bad_request");
+    for (const a of gone) {
+      const token = a.tokens.refreshToken ?? a.tokens.accessToken;
+      if (token) await revoke(ctx.fetch, token);
+      ctx.db.prepare("DELETE FROM calendar_events WHERE integration_id = ? AND calendar_id LIKE ? ESCAPE '\\'").run(ID, `${a.id.replace(/[\\%_]/g, "\\$&")}|%`);
+    }
+    const rest = list.filter((a) => !gone.includes(a));
+    if (!rest.length) clearEvents(ctx.db, ID);
+    save(ctx, rest);
   },
 
   async sync(ctx) {
-    const calendars = await listCalendars(ctx);
-    ctx.setConfig({ calendars });
+    const list = accounts(ctx);
+    if (!list.length) throw new OAuthError("Google Calendar isn't connected.", "not_connected");
     const now = ctx.now();
     const from = addDays(startOfDay(now), -PAST_DAYS);
     const to = addDays(startOfDay(now), FUTURE_DAYS + 1);
-    const selected = calendars.filter((c) => c.selected);
-    const events = (await Promise.all(selected.map((c) => listCalendarEvents(ctx, c.id, from, to)))).flat();
-    replaceEvents(ctx.db, ID, selected.map((c) => c.id), from, to, events, now);
+    const events: IncomingEvent[] = [];
+    const fetched: string[] = [];
+    const retain: string[] = [];
+    const taken = new Set<string>(); // a calendar shared into two accounts is synced once (first account wins)
+    const expired = new Set<string>();
+
+    for (const acct of list) {
+      try {
+        acct.calendars = await listCalendars(ctx, acct);
+        for (const c of acct.calendars.filter((c) => c.selected)) {
+          if (taken.has(identity(acct, c.id))) continue;
+          taken.add(identity(acct, c.id));
+          events.push(...(await listCalendarEvents(ctx, acct, c.id, from, to)));
+          fetched.push(calKey(acct.id, c.id));
+          retain.push(calKey(acct.id, c.id));
+        }
+        acct.error = null;
+      } catch (e) {
+        // One account failing (e.g. expired access) must not hide the others' events: keep what we had.
+        acct.error = (e as Error).message;
+        if ((e as { code?: string }).code === "invalid_grant") expired.add(acct.id);
+        retain.push(...acct.calendars.filter((c) => c.selected).map((c) => calKey(acct.id, c.id)));
+      }
+    }
+    replaceEvents(ctx.db, ID, fetched, retain, from, to, events, now);
+    save(ctx, list);
+    if (list.every((a) => a.error)) {
+      // Only "every account's access expired" needs the user; anything else (offline, Google hiccup) retries next tick.
+      const message = list.length === 1 ? list[0].error! : `None of your Google accounts could sync. ${list[0].error}`;
+      throw new OAuthError(message, list.every((a) => expired.has(a.id)) ? "invalid_grant" : "sync_failed");
+    }
     return { items: events.length };
   },
 
   describe(ctx) {
-    const cfg = ctx.getConfig<Config>();
-    return { account: cfg.account ?? null, calendars: cfg.calendars ?? [] };
+    const list = accounts(ctx);
+    const owner = new Map<string, string>();
+    const out: IntegrationAccount[] = list.map((a) => ({
+      id: a.id,
+      email: a.email,
+      error: a.error,
+      calendars: a.calendars.map((c) => {
+        const key = identity(a, c.id);
+        const dup = c.selected && owner.has(key) ? owner.get(key) : undefined;
+        if (c.selected && !owner.has(key)) owner.set(key, a.email);
+        return { id: c.id, name: c.name, color: c.color, selected: c.selected, ...(dup ? { duplicateOf: dup } : {}) };
+      }),
+    }));
+    return { account: list[0]?.email ?? null, accounts: out };
   },
 
   async configure(ctx, body) {
     const ids = body.selectedCalendarIds;
     if (!Array.isArray(ids) || !ids.every((x) => typeof x === "string")) throw new OAuthError("selectedCalendarIds must be a list of calendar ids", "bad_request");
-    const calendars = (ctx.getConfig<Config>().calendars ?? []).map((c) => ({ ...c, selected: ids.includes(c.id) }));
-    ctx.setConfig({ calendars });
+    const list = accounts(ctx);
+    const acct = typeof body.account === "string" ? list.find((a) => a.id === body.account) : list.length === 1 ? list[0] : undefined;
+    if (!acct) throw new OAuthError("Say which account (account: <email>) to configure.", "bad_request");
+    acct.calendars = acct.calendars.map((c) => ({ ...c, selected: ids.includes(c.id) }));
+    save(ctx, list);
   },
 };

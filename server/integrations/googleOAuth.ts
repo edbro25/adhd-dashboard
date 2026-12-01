@@ -26,7 +26,7 @@ const b64url = (buf: Buffer) => buf.toString("base64").replace(/\+/g, "-").repla
 const pending = new Map<string, { verifier: string; createdAt: number; integrationId: string }>();
 const PENDING_TTL = 10 * 60_000;
 
-export function startAuth(opts: { integrationId: string; clientId: string; redirectUri: string; scopes: string[]; now?: number }) {
+export function startAuth(opts: { integrationId: string; clientId: string; redirectUri: string; scopes: string[]; now?: number; loginHint?: string }) {
   const now = opts.now ?? Date.now();
   for (const [k, v] of pending) if (now - v.createdAt > PENDING_TTL) pending.delete(k);
   const verifier = b64url(crypto.randomBytes(48));
@@ -42,8 +42,9 @@ export function startAuth(opts: { integrationId: string; clientId: string; redir
     code_challenge_method: "S256",
     state,
     access_type: "offline", // ask for a refresh token
-    prompt: "consent", // always return a refresh token, even on reconnect
+    prompt: "select_account consent", // let the user pick which account; always return a refresh token
     include_granted_scopes: "true",
+    ...(opts.loginHint ? { login_hint: opts.loginHint } : {}),
   }).toString();
   return { authUrl: url.toString(), state };
 }

@@ -12,7 +12,10 @@ It never creates, edits or deletes events.
 - **Token storage:** tokens live in your local SQLite database (`data/adhd-dashboard.db`). They are never sent to the browser, logged or exported.
 - **Sync:** right after connecting, then every 10 minutes, or on demand with **Sync now**.
   Covers 30 days back and 30 days ahead. Recurring events are expanded; cancelled and declined events are skipped.
-- **Which calendars:** the ones you've ticked under Integrations. The default is your primary calendar plus any you show in Google Calendar.
+- **Several Google accounts:** connect as many as you like (**Add another Google account**). Each has its own calendar list, errors and Disconnect.
+  If one account's access expires, the others keep syncing, and its events stay until you reconnect it.
+  A calendar shared into two of your accounts is shown once.
+- **Which calendars:** the ones you've ticked under Integrations, per account. The default is each account's primary calendar plus any you show in Google Calendar.
 - **Project links:** an event links automatically when its title contains a project name as a whole word (`"SPAT standup"` → SPAT).
   Override any event on the Calendar page; your choice sticks across syncs.
 - **Disconnect:** revokes access at Google and deletes synced events from your machine.
@@ -23,7 +26,8 @@ It never creates, edits or deletes events.
 2. Enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) for that project.
 3. Open **Google Auth Platform** and configure the consent screen:
    - **Branding:** app name and your email.
-   - **Audience:** *External*. Under **Test users**, add the Google account(s) whose calendar you'll connect.
+   - **Audience:** *External*. Under **Test users**, add **every** Google account whose calendar you'll connect.
+     The same OAuth client works for all of them.
 4. **Clients → Create client → Application type: Desktop app.** Copy the client ID and client secret.
 5. In the project folder, create `.env` (copy `.env.example`) and add:
    ```bash
@@ -47,3 +51,5 @@ It never creates, edits or deletes events.
 | Google says `access_denied` / "app not verified" with no Continue | Add your account under **Audience → Test users** |
 | Port isn't 3000 | Set `APP_URL=http://127.0.0.1:<port>` in `.env` so the redirect matches |
 | "Google access expired" | Click **Reconnect** (see the Testing-mode note above) |
+| Adding a second account just reconnects the first | On Google's account picker, choose **Use another account**. You may need to sign in to it in your browser first |
+| "Access blocked" for the second account | Add that account under **Audience → Test users** |

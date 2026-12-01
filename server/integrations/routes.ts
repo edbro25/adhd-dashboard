@@ -25,7 +25,8 @@ export function integrationRouter(db: DB, opts: RegistryOptions = {}) {
   r.post("/:id/connect", wrap(async (req, res) => {
     const i = available(req.params.id);
     try {
-      res.json(await i.connect(makeContext(db, i, opts)));
+      const account = typeof req.body?.account === "string" ? req.body.account : undefined;
+      res.json(await i.connect(makeContext(db, i, opts), { account }));
     } catch (e) {
       throw userError(e);
     }
@@ -64,7 +65,12 @@ export function integrationRouter(db: DB, opts: RegistryOptions = {}) {
 
   r.post("/:id/disconnect", wrap(async (req, res) => {
     const i = available(req.params.id);
-    await i.disconnect(makeContext(db, i, opts));
+    const account = typeof req.body?.account === "string" ? req.body.account : undefined;
+    try {
+      await i.disconnect(makeContext(db, i, opts), { account });
+    } catch (e) {
+      throw userError(e);
+    }
     res.json(listIntegrations(db, opts).find((x) => x.id === i.id));
   }));
 

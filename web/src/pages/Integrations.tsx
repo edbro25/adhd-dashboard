@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { AlertTriangle, Bot, CalendarDays, Check, Github, Loader2, Mail, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
+import { AlertTriangle, Bot, CalendarDays, Check, Github, Loader2, Mail, Plus, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
 import type { IntegrationInfo } from "@shared/types";
 import { api, queryClient, useIntegrations } from "../lib/api";
 import { fmtRelative } from "../lib/format";
@@ -84,16 +84,19 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
     onSettled: refresh,
     onError: (e) => onError((e as Error).message),
   });
-  const connect = () =>
-    act.mutate({ path: "connect" }, { onSuccess: (r: { authUrl: string | null }) => r.authUrl && (window.location.href = r.authUrl) });
+  const connect = (account?: string) =>
+    act.mutate({ path: "connect", json: account ? { account } : {} }, { onSuccess: (r: { authUrl: string | null }) => r.authUrl && (window.location.href = r.authUrl) });
 
-  const connected = i.status === "connected";
-  const needsReconnect = i.status === "error";
-  const badge = connected ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-good"><Check size={10} /> Connected</span>
-  ) : needsReconnect ? (
+  const accounts = i.accounts ?? [];
+  const connected = accounts.length > 0;
+  const broken = accounts.filter((a) => a.error).length;
+  const badge = !connected ? null : broken === accounts.length ? (
     <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-500">Needs attention</span>
-  ) : null;
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-good">
+      <Check size={10} /> {accounts.length === 1 ? "Connected" : `${accounts.length} accounts`}
+    </span>
+  );
 
   return (
     <Card className="flex flex-col gap-4 p-5 md:col-span-2">
@@ -101,49 +104,67 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
 
       {i.missingEnv.length > 0 && !connected ? (
         <SetupSteps missing={i.missingEnv} />
-      ) : connected || needsReconnect ? (
+      ) : connected ? (
         <>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-            {i.account && <span><span className="text-faint">Account</span> {i.account}</span>}
             <span><span className="text-faint">Last sync</span> {i.lastSyncAt ? fmtRelative(i.lastSyncAt) : "never"}</span>
             <span className="text-faint">Syncs every 10 min · 30 days back, 30 ahead</span>
           </div>
           {i.lastError && <p className="flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500"><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {i.lastError}</p>}
-          {i.calendars && i.calendars.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-medium text-muted">Calendars to show</p>
-              <div className="grid gap-1.5 sm:grid-cols-2">
-                {i.calendars.map((c) => (
-                  <label key={c.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-raised">
-                    <input type="checkbox" className="accent-[rgb(var(--accent))]" checked={c.selected} disabled={act.isPending}
-                      onChange={(e) => {
-                        const ids = i.calendars!.filter((x) => (x.id === c.id ? e.target.checked : x.selected)).map((x) => x.id);
-                        act.mutate({ path: "", method: "PATCH", json: { selectedCalendarIds: ids } });
-                      }} />
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color ?? "rgb(var(--faint))" }} />
-                    <span className="truncate">{c.name}</span>
-                  </label>
-                ))}
+
+          <div className="space-y-3">
+            {accounts.map((a) => (
+              <div key={a.id} className="rounded-xl border border-line p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                    <span className={cn("h-2 w-2 shrink-0 rounded-full", a.error ? "bg-red-500" : "bg-good")} />
+                    <span className="truncate">{a.email}</span>
+                  </span>
+                  <div className="flex gap-1">
+                    {a.error && <Button variant="primary" size="sm" onClick={() => connect(a.email)} disabled={act.isPending}>Reconnect</Button>}
+                    <Button size="sm" variant="ghost" disabled={act.isPending}
+                      onClick={() => confirm(`Disconnect ${a.email}? Its synced events are removed from this computer and access is revoked at Google.`) && act.mutate({ path: "disconnect", json: { account: a.id } })}>
+                      <Unplug size={13} /> Disconnect
+                    </Button>
+                  </div>
+                </div>
+                {a.error && <p className="mt-2 flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {a.error}</p>}
+                {a.calendars.length > 0 && (
+                  <div className="mt-2 grid gap-1 sm:grid-cols-2">
+                    {a.calendars.map((c) => (
+                      <label key={c.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-raised"
+                        title={c.duplicateOf ? `Also in ${c.duplicateOf}: shown once, from that account` : undefined}>
+                        <input type="checkbox" className="accent-[rgb(var(--accent))]" checked={c.selected} disabled={act.isPending}
+                          onChange={(e) => {
+                            const ids = a.calendars.filter((x) => (x.id === c.id ? e.target.checked : x.selected)).map((x) => x.id);
+                            act.mutate({ path: "", method: "PATCH", json: { account: a.id, selectedCalendarIds: ids } });
+                          }} />
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color ?? "rgb(var(--faint))" }} />
+                        <span className={cn("truncate", c.duplicateOf && "text-muted")}>{c.name}</span>
+                        {c.duplicateOf && <span className="shrink-0 text-[10px] text-faint">shown via other account</span>}
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            ))}
+          </div>
+
           <p className="text-xs text-faint">
             Events link to a project automatically when the title contains the project's name (e.g. "SPAT review" → SPAT). Change any link on the Calendar page.
+            Each extra account must be listed as a test user in your Google Cloud project.
           </p>
           <div className="flex flex-wrap gap-2">
-            {needsReconnect && <Button variant="primary" size="sm" onClick={connect} disabled={act.isPending}>Reconnect</Button>}
-            <Button size="sm" onClick={() => act.mutate({ path: "sync" })} disabled={act.isPending}>
+            <Button size="sm" onClick={() => connect()} disabled={act.isPending}><Plus size={13} /> Add another Google account</Button>
+            <Button size="sm" variant="ghost" onClick={() => act.mutate({ path: "sync" })} disabled={act.isPending}>
               {act.isPending ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Sync now
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => confirm(`Disconnect ${i.name}? Synced events are removed from this computer and access is revoked at Google.`) && act.mutate({ path: "disconnect" })}>
-              <Unplug size={13} /> Disconnect
             </Button>
           </div>
         </>
       ) : (
         <>
           <Scopes i={i} />
-          <div><Button variant="primary" onClick={connect} disabled={act.isPending}>{act.isPending ? <Loader2 size={14} className="animate-spin" /> : null} Connect {i.name}</Button></div>
+          <div><Button variant="primary" onClick={() => connect()} disabled={act.isPending}>{act.isPending ? <Loader2 size={14} className="animate-spin" /> : null} Connect {i.name}</Button></div>
         </>
       )}
     </Card>
