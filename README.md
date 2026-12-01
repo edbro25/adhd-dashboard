@@ -70,6 +70,7 @@ Your goal, theme, notifications and projects are configured in the app.
 
 - [Architecture](docs/ARCHITECTURE.md): stack, data model, local-first design, how Today's Focus and the score work
 - [macOS menu bar app](docs/MACOS.md)
+- [Walkthrough checklist](docs/WALKTHROUGH.md): every feature, step by step
 - [Google Calendar](docs/GOOGLE_CALENDAR.md) · [GitHub](docs/GITHUB.md) · [Gmail](docs/GMAIL.md) · [AI assistant](docs/AI.md)
 - [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar → integrations → AI assistant ✅
 - [Writing an integration](docs/INTEGRATIONS.md)

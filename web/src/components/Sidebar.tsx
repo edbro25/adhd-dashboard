@@ -54,12 +54,12 @@ export function Sidebar() {
         )}
       </aside>
       {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-panel/95 py-1.5 backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-panel/95 px-1 py-1.5 backdrop-blur md:hidden">
         {NAV.filter((n) => n.to !== "/integrations").map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === "/"} aria-label={label}
-            className={({ isActive }) => cn("flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 text-[10px]", isActive ? "text-fg" : "text-faint")}>
+            className={({ isActive }) => cn("flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg px-0.5 py-1 text-[10px]", isActive ? "text-fg" : "text-faint")}>
             <Icon size={18} />
-            {label}
+            <span className="max-w-full truncate">{to === "/" ? "Home" : label}</span>
           </NavLink>
         ))}
       </nav>

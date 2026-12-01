@@ -64,7 +64,9 @@ export function integrationRouter(db: DB, opts: RegistryOptions = {}) {
     } catch (e) {
       throw userError(e);
     }
-    await runSync(db, i, opts);
+    // Re-sync with the new settings, but only if it's connected: syncing marks an integration connected.
+    const enabled = (db.prepare("SELECT enabled FROM integrations WHERE id = ?").get(i.id) as { enabled: number } | undefined)?.enabled;
+    if (enabled) await runSync(db, i, opts);
     res.json(listIntegrations(db, opts).find((x) => x.id === i.id));
   }));
 

@@ -10,7 +10,11 @@ import type { AiSources } from "../../shared/types";
 
 const mins = (ms: number) => Math.round(ms / MIN);
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
-const ago = (t: number | null, now: number) => (t ? `${Math.max(0, Math.round((now - t) / 3_600_000))}h ago` : null);
+const ago = (t: number | null, now: number) => {
+  if (!t) return null;
+  const m = Math.max(0, Math.round((now - t) / 60_000));
+  return m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)} days ago`;
+};
 
 export function buildContext(db: DB, sources: AiSources, opts: { projectId?: number; now?: number } = {}) {
   const now = opts.now ?? Date.now();

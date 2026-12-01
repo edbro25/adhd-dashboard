@@ -99,7 +99,7 @@ export function listIntegrations(db: DB, opts: RegistryOptions = {}): Integratio
   );
   const env = opts.env ?? process.env;
   return integrations.map((i) => {
-    const details = i.available && i.describe && rows.has(i.id) ? i.describe(makeContext(db, i, opts)) : {};
+    const details = i.available && i.describe ? i.describe(makeContext(db, i, opts)) : {}; // describe even before connecting (e.g. AI data toggles + preview)
     return {
       id: i.id,
       name: i.name,
