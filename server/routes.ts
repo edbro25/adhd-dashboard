@@ -34,9 +34,10 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}, remo
 
   r.get("/health", (_req, res) => res.json({ ok: true }));
   // Remote access (Cloudflare Tunnel) status for Settings, including whether this page is being viewed remotely.
-  r.get("/remote-access", (_req, res) =>
-    res.json(remote?.status(res) ?? { configured: false, protected: false, state: "off", hostname: null, error: null, viewer: { remote: false, email: null } }),
-  );
+  r.get("/remote-access", (_req, res, next) => {
+    if (!remote) return res.json({ configured: false, protected: false, state: "off", hostname: null, error: null, viewer: { remote: false, email: null, via: null }, tailscale: { installed: false, cli: null, loggedIn: false, url: null, funnel: false } });
+    remote.status(res).then((s) => res.json(s), next);
+  });
   // Lets the menu bar panel report problems talking to the Mac app (otherwise invisible). Short, plain text only.
   r.post("/client-log", (req, res) => {
     const source = String(req.body?.source ?? "client").replace(/[^\w-]/g, "").slice(0, 20);

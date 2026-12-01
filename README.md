@@ -78,7 +78,7 @@ Your goal, theme, notifications and projects are configured in the app.
 
 - [Architecture](docs/ARCHITECTURE.md): stack, data model, local-first design, how Today's Focus and the score work
 - [macOS menu bar app](docs/MACOS.md)
-- [Access from anywhere](docs/REMOTE_ACCESS.md): open the dashboard on your phone through a private Cloudflare Tunnel
+- [Access from anywhere](docs/REMOTE_ACCESS.md): open the dashboard on your phone, privately, with Tailscale (free) or a Cloudflare Tunnel
 - [Walkthrough checklist](docs/WALKTHROUGH.md): every feature, step by step
 - [Google Calendar](docs/GOOGLE_CALENDAR.md) · [GitHub](docs/GITHUB.md) · [Gmail](docs/GMAIL.md) · [AI assistant](docs/AI.md)
 - [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar → integrations → AI assistant ✅
@@ -87,7 +87,7 @@ Your goal, theme, notifications and projects are configured in the app.
 
 ## Privacy
 
-Your productivity data is yours. It lives in one SQLite file: `data/adhd-dashboard.db` when you run from source (git-ignored), or `~/Library/Application Support/ADHD Dashboard/` for the Mac app. The server only listens on localhost (optional remote access goes through a Cloudflare Tunnel behind your own login).
+Your productivity data is yours. It lives in one SQLite file: `data/adhd-dashboard.db` when you run from source (git-ignored), or `~/Library/Application Support/ADHD Dashboard/` for the Mac app. The server only listens on localhost (optional remote access goes through Tailscale or a Cloudflare Tunnel, only for you).
 Integrations are opt-in and read-only by default. They will never send, archive or delete anything without your explicit approval.
 
 ## License

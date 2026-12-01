@@ -118,35 +118,66 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
 }
 const GUIDE = "https://github.com/edbro25/adhd-dashboard/blob/main/docs/REMOTE_ACCESS.md";
 
-/** Cloudflare Tunnel status: lets you open the dashboard on your phone or another computer while this Mac is awake. */
+/** Open the dashboard on your phone or another computer while this Mac is awake: Tailscale (free) or a Cloudflare Tunnel. */
 function RemoteAccessSection() {
   const { data: r } = useQuery({ queryKey: ["remote-access"], queryFn: () => api<RemoteStatus>("/remote-access"), refetchInterval: 15_000 });
+  const [copied, setCopied] = useState(false);
   if (!r) return null;
-  const url = r.hostname ? `https://${r.hostname}` : null;
-  const line: Record<RemoteStatus["state"], { dot: string; text: string }> = {
-    off: { dot: "bg-faint", text: "Off. Only this Mac can open the dashboard." },
-    "needs-access": { dot: "bg-warn", text: "Tunnel set up, but Cloudflare Access isn't, so it stays closed. Add your Access team and audience to .env." },
-    "missing-cloudflared": { dot: "bg-warn", text: "cloudflared isn't installed. Run: brew install cloudflared, then quit and reopen the app." },
-    starting: { dot: "bg-warn", text: "Connecting to Cloudflare…" },
-    connected: { dot: "bg-good", text: "On. You can open the dashboard from anywhere after signing in." },
-    error: { dot: "bg-red-500", text: `Can't reach Cloudflare${r.error ? `: ${r.error}` : ""}. Retrying.` },
+  const ts = r.tailscale;
+  const serveCmd = `"${ts.cli ?? "tailscale"}" serve --bg 3000`;
+
+  let dot = "bg-faint";
+  let body: React.ReactNode = "Off. Only this Mac can open the dashboard.";
+  if (ts.url && ts.funnel) {
+    dot = "bg-red-500";
+    body = <>Tailscale <b>Funnel</b> is on, which makes the address public. The app refuses those requests, but turn Funnel off: <code className="text-xs">tailscale funnel reset</code></>;
+  } else if (ts.url) {
+    dot = "bg-good";
+    body = <>On, private to your devices: <a className="text-accent hover:underline" href={ts.url} target="_blank" rel="noreferrer">{ts.url.replace("https://", "")}</a>. Open it on any phone or computer signed in to your Tailscale.</>;
+  } else if (ts.installed && ts.loggedIn) {
+    dot = "bg-warn";
+    body = (
+      <span className="space-y-2">
+        <span className="block">Tailscale is signed in. One last step: run this once in Terminal.</span>
+        <button
+          className="block w-full break-all rounded-lg bg-raised/60 px-3 py-2 text-left font-mono text-xs hover:bg-raised"
+          onClick={() => navigator.clipboard?.writeText(serveCmd).then(() => setCopied(true))}
+          title="Copy"
+        >
+          {serveCmd} <span className="text-faint">{copied ? "copied" : "(click to copy)"}</span>
+        </button>
+      </span>
+    );
+  } else if (ts.installed) {
+    dot = "bg-warn";
+    body = "Tailscale is installed but not signed in. Open Tailscale from the menu bar and log in.";
+  }
+
+  const cf: Record<RemoteStatus["state"], string> = {
+    off: "",
+    "needs-access": "Cloudflare tunnel is set up, but Cloudflare Access isn't, so it stays closed.",
+    "missing-cloudflared": "Cloudflare: cloudflared isn't installed (brew install cloudflared).",
+    starting: "Cloudflare: connecting…",
+    connected: `Cloudflare: on${r.hostname ? ` at ${r.hostname}` : ""}, behind your Cloudflare login.`,
+    error: `Cloudflare: can't connect${r.error ? ` (${r.error})` : ""}. Retrying.`,
   };
-  const { dot, text } = line[r.state];
+
   return (
-    <Section title="Access from anywhere" desc="Open this dashboard on your phone or another computer while this Mac is awake. Your data stays here; Cloudflare asks for your login first.">
+    <Section title="Access from anywhere" desc="Open this dashboard on your phone or another computer while this Mac is awake. Your data stays on this Mac.">
       {r.viewer.remote && (
         <p className="rounded-lg bg-raised/60 px-3 py-2 text-sm">
-          You're viewing remotely{r.viewer.email ? ` as ${r.viewer.email}` : ""}. Connecting accounts only works on the Mac itself.
+          You're viewing remotely{r.viewer.email ? ` as ${r.viewer.email}` : ""}{r.viewer.via ? ` via ${r.viewer.via === "tailscale" ? "Tailscale" : "Cloudflare"}` : ""}.
+          Connecting accounts only works on the Mac itself.
         </p>
       )}
-      <p className="flex items-start gap-2 text-sm">
+      <div className="flex items-start gap-2 text-sm">
         <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dot}`} />
-        <span>{text}</span>
-      </p>
-      <div className="flex flex-wrap gap-3 text-sm">
-        {url && r.state === "connected" && <a className="text-accent hover:underline" href={url} target="_blank" rel="noreferrer">{r.hostname}</a>}
-        <a className="text-accent hover:underline" href={GUIDE} target="_blank" rel="noreferrer">{r.configured ? "Setup guide" : "How to set it up (about 15 min)"}</a>
+        <span className="min-w-0 flex-1">{body}</span>
       </div>
+      {cf[r.state] && <p className="text-sm text-muted">{cf[r.state]}</p>}
+      <a className="inline-block text-sm text-accent hover:underline" href={GUIDE} target="_blank" rel="noreferrer">
+        {ts.url ? "Setup guide" : "How to set it up (free, about 10 min)"}
+      </a>
     </Section>
   );
 }

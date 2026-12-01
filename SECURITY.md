@@ -6,9 +6,10 @@
 - All data is stored in a local SQLite file (`data/adhd-dashboard.db` by default), which is git-ignored.
 - The local server has no login of its own, because only processes on your own machine can reach it.
   Don't expose the port yourself (port forwarding, a plain tunnel): anyone who can reach it can read and change your data.
-- **Remote access** is built in instead ([docs/REMOTE_ACCESS.md](docs/REMOTE_ACCESS.md)): a Cloudflare Tunnel behind Cloudflare Access.
-  The app verifies Cloudflare's signed login token on every remote request and refuses all remote requests when Access isn't configured.
-  The tunnel only starts once Access is set up, and only while the app is running.
+- **Remote access** is built in instead ([docs/REMOTE_ACCESS.md](docs/REMOTE_ACCESS.md)), two ways:
+  **Tailscale Serve** (only your signed-in devices; the app requires Tailscale's identity header and refuses Funnel), or a
+  **Cloudflare Tunnel** behind Cloudflare Access (the app verifies Cloudflare's signed login token on every request, and the tunnel
+  only starts once Access is configured). Requests for any other host name are refused, which also blocks DNS-rebinding attacks.
 
 ## Secrets
 

@@ -35,4 +35,4 @@ Everything that connects to an outside service (integrations, then the AI assist
 - ✅ Delegated agent tasks (email drafts, tasks, GitHub issues/comments, calendar blocks) with an explicit approve/edit/reject step for every action
 
 ## Since then
-- ✅ Access from anywhere: Cloudflare Tunnel + Access, verified on the Mac ([REMOTE_ACCESS.md](REMOTE_ACCESS.md))
+- ✅ Access from anywhere: Tailscale Serve (free) or Cloudflare Tunnel + Access, verified on the Mac ([REMOTE_ACCESS.md](REMOTE_ACCESS.md))

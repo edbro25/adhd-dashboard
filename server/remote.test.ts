@@ -31,6 +31,7 @@ function serve(envOverride: Record<string, string | undefined> = env) {
     env: envOverride as NodeJS.ProcessEnv,
     now: () => NOW,
     log: () => {},
+    tailscalePaths: [],
     fetch: (async (url: string) => {
       certFetches++;
       expect(url).toBe(`${TEAM}/cdn-cgi/access/certs`);
@@ -41,7 +42,7 @@ function serve(envOverride: Record<string, string | undefined> = env) {
   app.use(remote.gate);
   app.get("/api/data", (_req, res) => res.json({ secret: "your data", viewer: res.locals.viewer }));
   app.post("/api/integrations/gmail/connect", (_req, res) => res.json({ authUrl: "x" }));
-  app.get("/api/remote-access", (_req, res) => res.json(remote.status(res)));
+  app.get("/api/remote-access", async (_req, res) => res.json(await remote.status(res)));
   return new Promise<void>((r) => {
     server = app.listen(0, "127.0.0.1", () => {
       base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -67,14 +68,14 @@ describe("remote access gate", () => {
     await serve();
     const r = await fetch(`${base}/api/data`);
     expect(r.status).toBe(200);
-    expect((await r.json()).viewer).toEqual({ remote: false, email: null });
+    expect((await r.json()).viewer).toEqual({ remote: false, email: null, via: null });
   });
 
   it("lets a verified Cloudflare Access sign-in through, by header or cookie", async () => {
     await serve();
     let r = await fetch(`${base}/api/data`, { headers: viaCloudflare({ "cf-access-jwt-assertion": good() }) });
     expect(r.status).toBe(200);
-    expect((await r.json()).viewer).toEqual({ remote: true, email: "me@example.com" });
+    expect((await r.json()).viewer).toEqual({ remote: true, email: "me@example.com", via: "cloudflare" });
     r = await fetch(`${base}/api/data`, { headers: viaCloudflare({ cookie: `other=1; CF_Authorization=${good()}` }) });
     expect(r.status).toBe(200);
     expect(certFetches).toBe(1); // keys are cached
@@ -128,35 +129,90 @@ describe("tunnel process", () => {
     return { impl, calls, procs };
   }
 
-  it("starts cloudflared with the token in its environment (not its arguments) and reports when connected", () => {
+  it("starts cloudflared with the token in its environment (not its arguments) and reports when connected", async () => {
     const s = fakeSpawn();
-    const remote = createRemoteAccess({ env: { ...env, CLOUDFLARE_TUNNEL_HOSTNAME: "https://dash.example.com/" }, spawnImpl: s.impl, cloudflaredPaths: [process.execPath], log: () => {} });
+    const remote = createRemoteAccess({ env: { ...env, CLOUDFLARE_TUNNEL_HOSTNAME: "https://dash.example.com/" }, spawnImpl: s.impl, cloudflaredPaths: [process.execPath], tailscalePaths: [], log: () => {} });
     remote.start();
     expect(s.calls).toHaveLength(1);
     expect(s.calls[0].args).toEqual(["tunnel", "--no-autoupdate", "run"]);
     expect(s.calls[0].args.join(" ")).not.toContain("tok");
     expect(s.calls[0].env.TUNNEL_TOKEN).toBe("tok");
-    expect(remote.status().state).toBe("starting");
+    expect((await remote.status()).state).toBe("starting");
     s.procs[0].stderr.emit("data", Buffer.from("2026-12-01T00:00:00Z INF Registered tunnel connection connIndex=0"));
-    expect(remote.status()).toMatchObject({ state: "connected", hostname: "dash.example.com", protected: true, error: null });
+    expect(await remote.status()).toMatchObject({ state: "connected", hostname: "dash.example.com", protected: true, error: null });
     remote.stop();
     expect(s.procs[0].killed).toBe(true);
   });
 
-  it("won't open a tunnel until Cloudflare Access is configured", () => {
+  it("won't open a tunnel until Cloudflare Access is configured", async () => {
     const s = fakeSpawn();
-    const remote = createRemoteAccess({ env: { CLOUDFLARE_TUNNEL_TOKEN: "tok" }, spawnImpl: s.impl, cloudflaredPaths: [process.execPath], log: () => {} });
+    const remote = createRemoteAccess({ env: { CLOUDFLARE_TUNNEL_TOKEN: "tok" }, spawnImpl: s.impl, cloudflaredPaths: [process.execPath], tailscalePaths: [], log: () => {} });
     remote.start();
     expect(s.calls).toHaveLength(0);
-    expect(remote.status().state).toBe("needs-access");
+    expect((await remote.status()).state).toBe("needs-access");
   });
 
-  it("says when cloudflared isn't installed, and stays off when not configured", () => {
-    const missing = createRemoteAccess({ env, cloudflaredPaths: ["/nope/cloudflared"], log: () => {} });
+  it("says when cloudflared isn't installed, and stays off when not configured", async () => {
+    const missing = createRemoteAccess({ env, cloudflaredPaths: ["/nope/cloudflared"], tailscalePaths: [], log: () => {} });
     missing.start();
-    expect(missing.status()).toMatchObject({ state: "missing-cloudflared", error: expect.stringMatching(/brew install cloudflared/) });
-    const off = createRemoteAccess({ env: {}, log: () => {} });
+    expect(await missing.status()).toMatchObject({ state: "missing-cloudflared", error: expect.stringMatching(/brew install cloudflared/) });
+    const off = createRemoteAccess({ env: {}, tailscalePaths: [], log: () => {} });
     off.start();
-    expect(off.status()).toMatchObject({ configured: false, state: "off" });
+    expect(await off.status()).toMatchObject({ configured: false, state: "off" });
+  });
+});
+
+describe("Tailscale", () => {
+  const raw = (path: string, headers: Record<string, string>) =>
+    new Promise<{ status: number; body: string }>((resolve, reject) => {
+      // fetch() won't let us set Host, so use node:http directly.
+      import("node:http").then(({ request }) => {
+        const u = new URL(base + path);
+        const r = request({ host: u.hostname, port: u.port, path, headers }, (res) => {
+          let body = "";
+          res.on("data", (c) => (body += c));
+          res.on("end", () => resolve({ status: res.statusCode!, body }));
+        });
+        r.on("error", reject);
+        r.end();
+      });
+    });
+
+  it("lets devices signed in to your tailnet through, and knows who they are", async () => {
+    await serve({});
+    const r = await raw("/api/data", { host: "my-mac.tail1234.ts.net", "tailscale-user-login": "me@example.com", "tailscale-user-name": "Me" });
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body).viewer).toEqual({ remote: true, email: "me@example.com", via: "tailscale" });
+  });
+
+  it("refuses Funnel (public) requests even with an identity, and unknown hosts without one", async () => {
+    await serve({});
+    for (const headers of <Record<string, string>[]>[
+      { host: "my-mac.tail1234.ts.net", "tailscale-funnel-request": "?1" },
+      { host: "my-mac.tail1234.ts.net", "tailscale-funnel-request": "?1", "tailscale-user-login": "me@example.com" },
+      { host: "my-mac.tail1234.ts.net" }, // no identity: e.g. a tagged device or Funnel without the marker
+      { host: "evil.example.com" }, // DNS rebinding
+    ]) {
+      const r = await raw("/api/data", headers);
+      expect(r.status, JSON.stringify(headers)).toBe(403);
+      expect(r.body).not.toContain("your data");
+    }
+    for (const host of ["localhost:3000", "127.0.0.1:3000", "[::1]:3000"]) expect((await raw("/api/data", { host })).status).toBe(200);
+  });
+
+  it("finds the private link that `tailscale serve` set up for the dashboard", async () => {
+    const outputs: Record<string, string> = {
+      status: JSON.stringify({ BackendState: "Running", Self: { DNSName: "my-mac.tail1234.ts.net." } }),
+      serve: JSON.stringify({ TCP: { 443: { HTTPS: true } }, Web: { "my-mac.tail1234.ts.net:443": { Handlers: { "/": { Proxy: "http://127.0.0.1:3000" } } } } }),
+    };
+    const remote = createRemoteAccess({ env: {}, log: () => {}, tailscalePaths: [process.execPath], execImpl: async (_b, args) => outputs[args[0]] });
+    expect((await remote.status()).tailscale).toEqual({ installed: true, cli: process.execPath, loggedIn: true, url: "https://my-mac.tail1234.ts.net", funnel: false });
+
+    outputs.serve = JSON.stringify({ ...JSON.parse(outputs.serve), AllowFunnel: { "my-mac.tail1234.ts.net:443": true } });
+    const withFunnel = createRemoteAccess({ env: {}, log: () => {}, tailscalePaths: [process.execPath], execImpl: async (_b, args) => outputs[args[0]] });
+    expect((await withFunnel.status()).tailscale.funnel).toBe(true);
+
+    const signedOut = createRemoteAccess({ env: {}, log: () => {}, tailscalePaths: [process.execPath], execImpl: async (_b, args) => (args[0] === "status" ? JSON.stringify({ BackendState: "NeedsLogin" }) : "No serve config") });
+    expect((await signedOut.status()).tailscale).toMatchObject({ installed: true, loggedIn: false, url: null });
   });
 });

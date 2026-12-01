@@ -1,7 +1,51 @@
-# Access from anywhere (Cloudflare Tunnel)
+# Access from anywhere
 
 Open your dashboard on your phone or another computer, with the same data, timers and integrations as on your Mac.
 Your Mac stays the server: nothing is copied to the cloud, and it works while the Mac is awake and the app is running.
+Remotely you can do everything except **connect accounts** (Google sign-in returns to `127.0.0.1`, which only works on the Mac itself).
+
+Two ways, both checked by the app on every request:
+
+| | Tailscale (recommended) | Cloudflare Tunnel |
+|---|---|---|
+| Cost | Free | Free, plus a domain (~$10/year) |
+| Who can open it | Only your own devices, signed in to Tailscale | Any browser, after Cloudflare's emailed login code |
+| Address | `https://your-mac.tailXXXX.ts.net` | `https://dash.yourdomain.com` |
+| Setup | ~10 minutes | ~15 minutes |
+
+## Tailscale (free, no domain)
+
+```
+phone (Tailscale app) ──► private Tailscale network ──► tailscale serve on your Mac ──► 127.0.0.1:3000
+```
+
+- **Private by design**: the address only works on devices signed in to your Tailscale account. To everyone else it doesn't exist.
+- **Encrypted end to end** (WireGuard). Tailscale's servers help devices find each other but never see your data.
+- **Checked by the app**: Tailscale stamps each request with your signed-in identity, and the app refuses requests without it.
+  It also refuses **Tailscale Funnel** (Tailscale's feature for making a link public) and any request for an unknown address.
+- **Free**: Tailscale's Personal plan covers this.
+
+### Set up (about 10 minutes)
+
+1. **Mac**: install Tailscale ([tailscale.com/download](https://tailscale.com/download)), open it from the menu bar and **Log in**
+   (Google, Apple, Microsoft or GitHub account).
+2. **Phone**: install **Tailscale** from the App Store / Play Store and log in with **the same account**. Allow the VPN profile when asked.
+3. **Mac**: in Terminal, run once (the app's *Settings → Access from anywhere* shows this command with one-click copy):
+   ```bash
+   /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 3000
+   ```
+   (If you installed Tailscale with Homebrew, it's just `tailscale serve --bg 3000`.)
+   The first time, it may print a link to **enable HTTPS** for your tailnet: open it, click *Enable*, then run the command again.
+   `--bg` keeps it on across restarts.
+4. **Settings → Access from anywhere** turns green and shows your address. Open it on your phone (Tailscale on, Wi-Fi off to be sure).
+   Tip: *Share → Add to Home Screen* makes it feel like an app.
+
+**Keep the Mac reachable:** it has to be awake. *System Settings → Battery (or Energy) → Options → Prevent automatic sleeping when the display is off*.
+
+**Turn it off:** `…/Tailscale serve reset` (same path as above), or just log out of Tailscale.
+**Never use** `tailscale funnel` for the dashboard: it makes the address public. The app refuses Funnel requests anyway.
+
+## Cloudflare Tunnel (your own web address)
 
 ```
 phone ──► dash.yourdomain.com ──► Cloudflare Access (your login) ──► Cloudflare Tunnel ──► cloudflared on your Mac ──► 127.0.0.1:3000
@@ -13,11 +57,12 @@ phone ──► dash.yourdomain.com ──► Cloudflare Access (your login) ─
 - **Checked twice**: the app verifies Cloudflare's signed login token itself on every remote request (signature, app, expiry).
   If the Access policy were ever deleted or misconfigured, remote requests are refused, not served.
   The tunnel won't even start until Access is configured.
-- **Free**: Cloudflare Tunnel and Zero Trust (up to 50 users) cost nothing. You need a domain on Cloudflare (about $10/year if you buy one there).
+- **Cost**: Cloudflare Tunnel and Zero Trust (up to 50 users) are free, but you need a domain on Cloudflare (about $10/year).
+  Cloudflare's free `trycloudflare.com` links can't have a login in front of them, so the app refuses them.
 
 Remotely you can do everything except **connect accounts** (Google sign-in returns to `127.0.0.1`, which only works on the Mac itself).
 
-## Set up (about 15 minutes)
+### Set up (about 15 minutes)
 
 You'll collect four values for the app's `.env` file as you go:
 
@@ -60,7 +105,7 @@ You'll collect four values for the app's `.env` file as you go:
 **Keep the Mac reachable:** it has to be awake. On a desktop or plugged-in laptop: *System Settings → Battery (or Energy) →
 Options → Prevent automatic sleeping when the display is off*.
 
-## Good to know
+### Good to know
 
 - **The tunnel token is a secret.** Anyone with it could run your tunnel (they'd still hit your Access login, but could take over the address).
   It lives only in your local `.env`. If it leaks: Zero Trust → Tunnels → your tunnel → *Refresh token*, then update `.env`.

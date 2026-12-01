@@ -1,4 +1,11 @@
-// Remote access: reach the dashboard on your Mac from anywhere, through a Cloudflare Tunnel guarded by Cloudflare Access.
+// Remote access: reach the dashboard on your Mac from anywhere. Two supported ways (docs/REMOTE_ACCESS.md):
+//  - Tailscale Serve (free, no domain): only devices signed in to your tailnet can reach https://<mac>.<tailnet>.ts.net.
+//    Tailscale stamps each proxied request with the signed-in user (Tailscale-User-Login); we require that stamp, and refuse
+//    Tailscale Funnel (which would make the address public) outright.
+//  - Cloudflare Tunnel + Cloudflare Access, described below.
+//
+// Anything that reaches the server under a name other than localhost/127.0.0.1 without one of those proofs is refused,
+// which also blocks DNS-rebinding tricks from web pages.
 //
 // The server still only listens on 127.0.0.1. `cloudflared` (started here when configured) opens an outbound connection to
 // Cloudflare, and Cloudflare forwards requests for your hostname to it. Cloudflare Access asks for your login first.
@@ -6,7 +13,7 @@
 // Defense in depth: every request that arrives through Cloudflare (it carries a `cf-connecting-ip` header, which Cloudflare
 // always sets) must also present a valid Cloudflare Access token, verified here against your team's public keys. So if the
 // Access policy were ever removed or misconfigured, your data still isn't served. Local requests are unaffected.
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { createPublicKey, verify, type JsonWebKey } from "node:crypto";
 import fs from "node:fs";
 import type { NextFunction, Request, Response } from "express";
@@ -22,7 +29,25 @@ export interface RemoteStatus {
   hostname: string | null;
   error: string | null;
   /** Who is looking at this page right now. */
-  viewer: { remote: boolean; email: string | null };
+  viewer: Viewer;
+  tailscale: TailscaleStatus;
+}
+
+export interface Viewer {
+  remote: boolean;
+  email: string | null;
+  via: "cloudflare" | "tailscale" | null;
+}
+
+export interface TailscaleStatus {
+  installed: boolean;
+  /** Path of the tailscale command line tool, for the one-time `serve` command. */
+  cli: string | null;
+  loggedIn: boolean;
+  /** https://<mac>.<tailnet>.ts.net when `tailscale serve` points at the dashboard. */
+  url: string | null;
+  /** Tailscale Funnel is on for that address (public): the app refuses those requests, but it should be turned off. */
+  funnel: boolean;
 }
 
 interface Options {
@@ -33,7 +58,18 @@ interface Options {
   cloudflaredPaths?: string[];
   spawnImpl?: typeof spawn;
   log?: (msg: string) => void;
+  /** Where to look for the tailscale CLI, and how to run it (tests fake it). */
+  tailscalePaths?: string[];
+  execImpl?: (bin: string, args: string[]) => Promise<string>;
+  /** Port the dashboard is served on (what `tailscale serve` should point at). */
+  port?: number;
 }
+
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)(:\d+)?$/i;
+const run = (bin: string, args: string[]) =>
+  new Promise<string>((resolve, reject) =>
+    execFile(bin, args, { timeout: 4000, maxBuffer: 4 << 20 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout)))),
+  );
 
 const b64json = (s: string) => JSON.parse(Buffer.from(s, "base64url").toString("utf8"));
 
@@ -96,33 +132,77 @@ export function createRemoteAccess(opts: Options = {}) {
   const cookie = (req: Request, name: string) =>
     (req.headers.cookie ?? "").split(";").map((c) => c.trim()).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
 
-  /** Express middleware: lets local requests through; remote ones only with a valid Cloudflare Access token. */
+  const seenTailscale = new Set<string>();
+
+  /** Express middleware: local requests pass; remote ones only with a verified Tailscale or Cloudflare Access identity. */
   async function gate(req: Request, res: Response, next: NextFunction) {
-    const remote = req.headers["cf-connecting-ip"] !== undefined || req.headers["cf-ray"] !== undefined;
-    res.locals.viewer = { remote, email: null };
-    if (!remote) return next();
-    if (!isProtected) {
-      res.status(403).type("text").send("Remote access is turned off: Cloudflare Access isn't configured on this Mac (see docs/REMOTE_ACCESS.md).");
-      return;
+    const deny = (msg: string) => void res.status(403).type("text").send(msg);
+    const viaCloudflare = req.headers["cf-connecting-ip"] !== undefined || req.headers["cf-ray"] !== undefined;
+    const tsLogin = req.headers["tailscale-user-login"];
+    const host = String(req.headers.host ?? "");
+    let viewer: Viewer = { remote: false, email: null, via: null };
+
+    if (req.headers["tailscale-funnel-request"] !== undefined) {
+      log(`refused a Tailscale Funnel request for ${host}`);
+      return deny("Tailscale Funnel makes this address public, so it's refused. Use `tailscale serve` (private to your devices) instead.");
     }
-    const jwt = (req.headers["cf-access-jwt-assertion"] as string | undefined) ?? cookie(req, "CF_Authorization");
-    if (!jwt) {
-      res.status(403).type("text").send("Not signed in through Cloudflare Access.");
-      return;
+    if (viaCloudflare) {
+      if (!isProtected) return deny("Remote access is turned off: Cloudflare Access isn't configured on this Mac (see docs/REMOTE_ACCESS.md).");
+      const jwt = (req.headers["cf-access-jwt-assertion"] as string | undefined) ?? cookie(req, "CF_Authorization");
+      if (!jwt) return deny("Not signed in through Cloudflare Access.");
+      try {
+        viewer = { remote: true, email: await verifyAccessToken(jwt), via: "cloudflare" };
+      } catch (e) {
+        log(`rejected a remote request: ${(e as Error).message}`);
+        return deny("Your Cloudflare Access sign-in couldn't be verified. Reload to sign in again.");
+      }
+    } else if (typeof tsLogin === "string" && tsLogin) {
+      // Set by `tailscale serve` for devices signed in to your tailnet (it can't be sent by anyone outside it).
+      viewer = { remote: true, email: tsLogin, via: "tailscale" };
+      if (!seenTailscale.has(tsLogin)) {
+        seenTailscale.add(tsLogin);
+        log(`Tailscale device signed in as ${tsLogin} (host ${host})`);
+      }
+    } else if (!LOCAL_HOST.test(host)) {
+      log(`refused a request for unknown host "${host.slice(0, 80)}"`);
+      return deny("This address isn't allowed. Open the dashboard at http://localhost:3000 on your Mac, or through Tailscale.");
     }
-    try {
-      res.locals.viewer = { remote, email: await verifyAccessToken(jwt) };
-    } catch (e) {
-      log(`rejected a remote request: ${(e as Error).message}`);
-      res.status(403).type("text").send("Your Cloudflare Access sign-in couldn't be verified. Reload to sign in again.");
-      return;
-    }
+    res.locals.viewer = viewer;
     // Account connections use a loopback OAuth redirect (127.0.0.1), which only works on the Mac itself.
-    if (/^\/api\/integrations\/[^/]+\/(connect|callback)/.test(req.path)) {
+    if (viewer.remote && /^\/api\/integrations\/[^/]+\/(connect|callback)/.test(req.path)) {
       res.status(400).json({ error: "Connect accounts from the dashboard on your Mac. Everything else works remotely." });
       return;
     }
     next();
+  }
+
+  // --- Tailscale detection (for Settings) ---------------------------------------------------------------------------
+  let tsCache: { at: number; value: TailscaleStatus } | null = null;
+  async function tailscale(): Promise<TailscaleStatus> {
+    if (tsCache && now() - tsCache.at < 15_000) return tsCache.value;
+    const paths = opts.tailscalePaths ?? ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"];
+    const cli = paths.find((p) => fs.existsSync(p)) ?? null;
+    const exec = opts.execImpl ?? run;
+    const value: TailscaleStatus = { installed: !!cli, cli, loggedIn: false, url: null, funnel: false };
+    if (cli) {
+      try {
+        const st = JSON.parse(await exec(cli, ["status", "--json"]));
+        value.loggedIn = st.BackendState === "Running";
+        const serve = JSON.parse((await exec(cli, ["serve", "status", "--json"])).trim() || "{}");
+        const port = opts.port ?? 3000;
+        for (const [hostPort, cfg] of Object.entries<any>(serve.Web ?? {})) {
+          const proxies = Object.values<any>(cfg.Handlers ?? {}).map((h) => String(h.Proxy ?? ""));
+          if (proxies.some((p) => new RegExp(`^(https?://)?(127\\.0\\.0\\.1|localhost):${port}/?$`).test(p) || p === String(port))) {
+            value.url = `https://${hostPort.replace(/:443$/, "")}`;
+            value.funnel = !!serve.AllowFunnel?.[hostPort];
+          }
+        }
+      } catch {
+        /* not running or not signed in */
+      }
+    }
+    tsCache = { at: now(), value };
+    return value;
   }
 
   // --- tunnel process -----------------------------------------------------------------------------------------------
@@ -180,14 +260,15 @@ export function createRemoteAccess(opts: Options = {}) {
     child?.kill("SIGTERM");
   }
 
-  function status(res?: Response): RemoteStatus {
+  async function status(res?: Response): Promise<RemoteStatus> {
     return {
       configured: !!token,
       protected: isProtected,
       state,
       hostname,
       error,
-      viewer: (res?.locals.viewer as RemoteStatus["viewer"]) ?? { remote: false, email: null },
+      viewer: (res?.locals.viewer as Viewer) ?? { remote: false, email: null, via: null },
+      tailscale: await tailscale(),
     };
   }
 

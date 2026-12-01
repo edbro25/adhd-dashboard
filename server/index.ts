@@ -35,8 +35,8 @@ recoverTimer(db);
 
 startSyncLoop(db); // background sync for connected integrations (every 10 min)
 
-// Optional remote access through a Cloudflare Tunnel (docs/REMOTE_ACCESS.md). Off unless configured in .env.
-const remote = createRemoteAccess();
+// Optional remote access: Tailscale Serve or a Cloudflare Tunnel (docs/REMOTE_ACCESS.md). Nothing is exposed unless you set one up.
+const remote = createRemoteAccess({ port: Number(process.env.PORT ?? 3000) }); // where the dashboard itself is served
 
 const app = express();
 app.disable("x-powered-by");
