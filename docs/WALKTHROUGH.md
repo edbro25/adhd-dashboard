@@ -59,7 +59,8 @@ Automated coverage: `npm test` (86 tests, including an end-to-end walk through e
 - [ ] ★ **Native notifications**: nudges arrive as macOS notifications (outside quiet hours).
 - [ ] **Weekly summary**: Settings → Notifications → *Weekly summary* → **Preview**. The real one arrives Monday after 9:00
       (this week's already went out: "Last week: 19h tracked…").
-- [ ] Quit from the menu bar → the background server stops too. Open the app again → everything is back.
+- [ ] Quit from the menu bar → the background server stops too. Open **ADHD Dashboard** from Applications → everything is back.
+- [ ] Panel → **Open dashboard** → the dashboard opens in your browser and the panel closes. **Esc** closes the panel.
 
 ## Phase 3: Integrations
 

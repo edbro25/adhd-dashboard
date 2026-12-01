@@ -33,7 +33,14 @@ npm run app:build    # → src-tauri/target/release/bundle/macos/ADHD Dashboard.
 npm run app:dev      # debug build for development; runs `npm run dev` from your checkout
 ```
 
-Drag `ADHD Dashboard.app` into `/Applications`.
+Then install it (or update an existing install):
+
+```bash
+npm run app:install   # quits the running app, copies it to /Applications, checks the signature, relaunches
+```
+
+Always run the copy in `/Applications`, not the one in `src-tauri/target/`, because every build replaces that folder.
+Your data lives in `~/Library/Application Support/ADHD Dashboard/` and is never touched by installing or updating.
 
 ## Where things live
 
@@ -81,7 +88,8 @@ Turn all of them off with **Settings → macOS notifications**.
 
 ## Signing and distribution
 
-Builds are **ad-hoc signed**. They run on the Mac that built them, and anyone else opening a downloaded copy has to right-click → **Open** the first time.
+Builds are **ad-hoc signed** (`signingIdentity: "-"`): the whole bundle is sealed, so `codesign --verify --deep --strict` passes and macOS keeps
+permissions like notifications attached to the app. They run on the Mac that built them, and anyone else opening a downloaded copy has to right-click → **Open** the first time.
 To ship builds other people can open normally, sign with a Developer ID certificate and notarize. That needs an Apple Developer account ($99/year).
 
 ```bash

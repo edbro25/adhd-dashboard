@@ -20,7 +20,8 @@
     "app:dev": "PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri dev",
     "app:build": "npm run build && npm run bundle:server && PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri build",
     "tauri": "PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri",
-    "bundle:server": "node scripts/bundle-server.mjs"
+    "bundle:server": "node scripts/bundle-server.mjs",
+    "app:install": "sh scripts/install-app.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

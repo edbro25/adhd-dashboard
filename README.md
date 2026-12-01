@@ -45,7 +45,7 @@ It warns you when you step away mid-timer and sends a weekly summary. The built 
 Building it needs Rust (`brew install rustup && rustup default stable`):
 
 ```bash
-npm run app:build    # → src-tauri/target/release/bundle/macos/ADHD Dashboard.app
+npm run app:build && npm run app:install   # builds it, then installs into /Applications
 ```
 
 See [docs/MACOS.md](docs/MACOS.md).
