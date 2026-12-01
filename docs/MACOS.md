@@ -22,8 +22,8 @@ It does not have its own copy of your data or logic. It talks to the local serve
 
 ## Requirements
 
-- **To use it:** macOS 12+ (Apple silicon). The app is self-contained, with Node.js and the server bundled inside (~95 MB).
-- **To build it:** Node 18.18+ (20/22 recommended), `npm install`, and Rust (`brew install rustup && rustup default stable`).
+- **To use it:** macOS 12+ (Apple silicon). The app is self-contained, with Node.js 24 and the server bundled inside (~130 MB).
+- **To build it:** Node.js 24 LTS (`nvm use`), `npm install`, and Rust (`brew install rustup && rustup default stable`).
   The npm scripts add Homebrew's rustup to `PATH` themselves.
 
 ## Build and run

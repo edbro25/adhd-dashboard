@@ -18,11 +18,12 @@ Get gentle nudges toward whatever you've neglected. Everything runs on your own 
 
 ## Quick start
 
-Requires **Node.js 18.18+** (Node 20 or 22 LTS recommended: Node 18 is end-of-life, and the latest Vitest and React Router security releases need 20+).
+Requires **Node.js 24 LTS** (the repo includes an `.nvmrc`, so with nvm just run `nvm use`).
 
 ```bash
 git clone https://github.com/edbro25/adhd-dashboard.git
 cd adhd-dashboard
+nvm use        # Node 24, from .nvmrc
 npm install
 npm run dev
 ```

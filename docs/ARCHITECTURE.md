@@ -15,7 +15,7 @@ There is no account and no cloud server. Nothing leaves your computer unless you
 | Storage | SQLite via `better-sqlite3` | Zero-config, one file, synchronous and fast. Schema is plain SQL, so it can be ported to Postgres for future sync. |
 | Desktop (Phase 2) | Tauri | ~10 MB native shell with a menu bar (tray) API. It wraps the same web build and starts the same API as a sidecar. |
 
-Requires Node ≥ 18.18. No Rust is needed until Phase 2.
+Requires Node.js 24 LTS (`.nvmrc`). Rust is only needed to build the Mac app.
 
 ## Process layout
 

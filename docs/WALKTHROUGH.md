@@ -98,4 +98,3 @@ Automated coverage: `npm test` (86 tests, including an end-to-end walk through e
 ### Known limits (by design, for now)
 - Google sign-ins in *Testing* mode expire after 7 days → **Reconnect** (see docs/GOOGLE_CALENDAR.md for the production switch).
 - The `.app` is unsigned: it opens fine on this Mac; other Macs need right-click → Open (signing needs an Apple Developer account).
-- Node 18 is end-of-life; upgrading to Node 20/22 unlocks the last two dependency security updates.

@@ -7,6 +7,13 @@ import { seedProjects, seedSampleData } from "./seed";
 import { recoverTimer } from "./timer";
 import { startSyncLoop } from "./integrations/registry";
 
+// The native SQLite module is built for one Node major version; fail with a clear message instead of a cryptic crash.
+const nodeMajor = Number(process.versions.node.split(".")[0]);
+if (nodeMajor < 24) {
+  console.error(`ADHD Dashboard needs Node.js 24 or newer (you're on ${process.version}). Run \`nvm use\` in the project folder (it reads .nvmrc), then \`npm install\`.`);
+  process.exit(1);
+}
+
 // Load .env if present (no dependency needed for KEY=VALUE files).
 if (fs.existsSync(".env"))
   for (const line of fs.readFileSync(".env", "utf8").split("\n")) {

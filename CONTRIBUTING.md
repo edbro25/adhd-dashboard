@@ -10,6 +10,7 @@ Thanks for helping make ADHD Dashboard better. A few principles guide every chan
 ## Setup
 
 ```bash
+nvm use         # Node 24 LTS, from .nvmrc
 npm install
 npm run dev     # http://localhost:3000
 npm test
