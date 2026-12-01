@@ -21,8 +21,8 @@ Each phase ships only when the previous one works well day to day.
 - ⏳ Weekly summary notification
 - ⏳ Standalone .app (bundled Node sidecar), signing and notarization
 
-## Phase 3: Integrations
-1. Google Calendar: upcoming meetings, planned blocks vs. tracked time, link events to projects
+## Phase 3: Integrations (in progress)
+1. ✅ Google Calendar: upcoming meetings, meeting nudges, auto + manual project links, planned vs. tracked per day ([guide](GOOGLE_CALENDAR.md))
 2. GitHub: link repos to projects, show commits, PRs and issues on cards
 3. Gmail: project-related threads and follow-ups (read-only)
 4. AI provider plumbing (Claude first)

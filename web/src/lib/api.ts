@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AnalyticsData, DashboardData, Project, Settings, Task } from "@shared/types";
+import type { AnalyticsData, CalendarEvent, DashboardData, IntegrationInfo, Project, Settings, Task } from "@shared/types";
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: true, staleTime: 5_000, retry: 1 } },
@@ -26,6 +26,10 @@ export const useTasks = (status?: string) =>
   useQuery({ queryKey: ["tasks", status ?? "all"], queryFn: () => api<Task[]>(`/tasks${status ? `?status=${status}` : ""}`) });
 export const useAnalytics = (from: string, to: string) =>
   useQuery({ queryKey: ["analytics", from, to], queryFn: () => api<AnalyticsData>(`/analytics?from=${from}&to=${to}`), placeholderData: (p) => p });
+
+export const useIntegrations = () => useQuery({ queryKey: ["integrations"], queryFn: () => api<IntegrationInfo[]>("/integrations") });
+export const useCalendarEvents = (from: string, to: string) =>
+  useQuery({ queryKey: ["calendar-events", from, to], queryFn: () => api<CalendarEvent[]>(`/calendar/events?from=${from}&to=${to}`), placeholderData: (p) => p });
 
 /** Invalidate everything derived from time/tasks/projects. Cheap: it's all local. */
 export function useInvalidate() {

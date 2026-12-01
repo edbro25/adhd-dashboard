@@ -18,7 +18,14 @@ See `server/integrations/types.ts`. An integration provides:
 | `sync(ctx)` | Pulls fresh data and returns `ActivityItem[]`. Must be idempotent. |
 | `projectActivity?(ctx, projectId)` | Items to show on a project card (e.g. recent commits for linked repos). |
 
-`ctx.getConfig()` and `ctx.setConfig()` persist to the `integrations` table in the user's local database. Tokens never go in files or logs.
+The context (`IntegrationContext`) gives a plugin:
+`db`, an injectable `fetch` (so tests can fake the external API), `env`, `redirectUri` (loopback OAuth callback), `now()`,
+`getConfig` / `setConfig` / `replaceConfig` (a private JSON blob in the `integrations` table, where tokens live; never in files or logs),
+and `setStatus`.
+
+`server/integrations/googleCalendar.ts` is the reference implementation. It covers PKCE OAuth (`googleOAuth.ts`), token refresh,
+paginated sync and a `describe()` that returns only non-secret details. `server/googleCalendar.test.ts` shows how to test a plugin
+end to end against a fake provider.
 
 ## Rules
 
@@ -31,6 +38,7 @@ See `server/integrations/types.ts`. An integration provides:
 ## Adding one
 
 1. Create `server/integrations/<id>.ts` exporting an `Integration`.
-2. Replace its stub in `registry.ts` and set `available: true` in `listIntegrations` for implemented plugins.
-3. Add routes for `connect` / `callback` / `disconnect` / `sync` (Phase 3 adds generic ones under `/api/integrations/:id/*`).
-4. Add tests that mock the external API.
+2. Replace its stub in `registry.ts` with your plugin (`available: true`).
+3. That's it for routes: `/api/integrations/:id/connect`, `/callback`, `/sync`, `PATCH /:id` (configure) and `/disconnect` are generic.
+   Connected plugins sync every 10 minutes automatically.
+4. Add tests that fake the external API through `ctx.fetch`.

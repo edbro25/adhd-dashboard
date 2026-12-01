@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Pause, Play, Plus, Sparkles, Square } from "lucide-react";
+import { CalendarDays, ExternalLink, Pause, Play, Plus, Sparkles, Square } from "lucide-react";
 import { api, queryClient, useApiMutation, useDashboard, useTimer } from "../lib/api";
 import { useLiveDashboard } from "../lib/live";
-import { fmtClock, fmtDuration, pct } from "../lib/format";
+import { fmtClock, fmtDuration, fmtTime, pct } from "../lib/format";
 import { Button, cn, Dot, Progress } from "../components/ui";
 
 /** Talks to the Mac app when running inside it; falls back to plain browser behaviour. */
@@ -103,6 +103,20 @@ export default function MenuBar() {
           </span>
         </button>
       )}
+
+      {/* Next calendar event (today only) */}
+      {(() => {
+        const next = live.upcoming.find((e) => !e.allDay && e.endAt > live.liveNow && new Date(e.startAt).toDateString() === new Date(live.liveNow).toDateString());
+        if (!next) return null;
+        const ongoing = next.startAt <= live.liveNow;
+        const color = live.projects.find((r) => r.project.id === next.projectId)?.project.color;
+        return (
+          <div className="mx-3 mb-2 flex items-center gap-2 px-1 text-xs text-muted">
+            <CalendarDays size={13} className="shrink-0" style={color ? { color } : undefined} />
+            <span className="truncate"><span className="font-medium text-fg">{ongoing ? "Now" : fmtTime(next.startAt)}</span> · {next.title}</span>
+          </div>
+        );
+      })()}
 
       {/* Projects */}
       <ul className="min-h-0 flex-1 overflow-y-auto px-2 py-1">

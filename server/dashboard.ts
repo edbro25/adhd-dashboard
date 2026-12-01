@@ -1,7 +1,8 @@
 import type { DB } from "./db";
 import { getSettings, getTimer, listProjects, toTask } from "./repo";
 import { dayKey, effectiveEnd, HOUR, MIN, overlap, startOfDay, startOfMonth, startOfWeek, addDays } from "./time";
-import type { DashboardData, FocusSuggestion, Insight, Project, ProjectToday, Settings } from "../shared/types";
+import { upcomingEvents } from "./calendar";
+import type { CalendarEvent, DashboardData, FocusSuggestion, Insight, Project, ProjectToday, Settings } from "../shared/types";
 
 /** Each project's share of the combined goal: its own target, or an even split. */
 export function projectShareMinutes(p: Project, goalMinutes: number, activeCount: number): number {
@@ -69,6 +70,7 @@ export function buildInsights(
   running: boolean,
   streakDays: number,
   now: number,
+  upcoming: CalendarEvent[] = [],
 ): Insight[] {
   const n = settings.notifications;
   const out: Insight[] = [];
@@ -93,6 +95,14 @@ export function buildInsights(
     const busiest = [...rows].sort((a, b) => b.openTaskCount - a.openTaskCount)[0];
     if (busiest && busiest.openTaskCount >= 4)
       out.push({ id: `tasks-${busiest.project.id}`, kind: "openTasks", level: "info", projectId: busiest.project.id, message: `${busiest.project.name} has ${busiest.openTaskCount} open tasks.` });
+  }
+  if (n.types.meeting) {
+    // A timed event starting in the next 15 minutes.
+    const soon = upcoming.find((e) => !e.allDay && e.startAt > now && e.startAt - now <= 15 * MIN);
+    if (soon) {
+      const mins = Math.max(1, Math.round((soon.startAt - now) / MIN));
+      out.push({ id: `meeting-${soon.id}`, kind: "meeting", level: "nudge", projectId: soon.projectId ?? undefined, message: `${soon.title} starts in ${mins} min.` });
+    }
   }
   if (streakDays >= 3)
     out.push({ id: "streak", kind: "streak", level: "celebrate", message: `${streakDays}-day goal streak. Keep the chain going.` });
@@ -172,6 +182,8 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
       .all() as any[]
   ).map((r) => ({ ...toTask(r), projectName: r.pname, color: r.pcolor }));
 
+  const upcoming = upcomingEvents(db, now);
+
   return {
     now,
     date: dayKey(now),
@@ -186,8 +198,9 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
     timeline,
     recentlyCompleted,
     insights: settings.notifications.enabled
-      ? buildInsights(settings, rows, todayMs, lastActivityAt, timer.status === "running", streakDays, now)
+      ? buildInsights(settings, rows, todayMs, lastActivityAt, timer.status === "running", streakDays, now, upcoming)
       : [],
+    upcoming,
   };
 }
 

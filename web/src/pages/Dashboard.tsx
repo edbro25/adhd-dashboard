@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, CalendarDays, Check, CheckCircle2, Flame, PartyPopper, Play, Plus, Sparkles, Target } from "lucide-react";
 import type { Project } from "@shared/types";
-import { api, useApiMutation, useDashboard, useTimer } from "../lib/api";
+import { api, useApiMutation, useDashboard, useIntegrations, useTimer } from "../lib/api";
 import { useLiveDashboard, type LiveDashboard } from "../lib/live";
 import { fmtDuration, fmtRelative, fmtTime, pct } from "../lib/format";
 import { Button, Card, Dot, Empty, Input, Ring, SectionTitle, cn } from "../components/ui";
@@ -57,7 +57,7 @@ export default function Dashboard() {
         <Timeline live={live} />
         <Insights live={live} />
         <RecentTasks live={live} />
-        <Upcoming />
+        <Upcoming live={live} />
       </div>
 
       <ProjectDialog open={editing !== null} project={editing === "new" ? null : editing} onClose={() => setEditing(null)} evenShare={evenShare} />
@@ -280,18 +280,52 @@ function RecentTasks({ live }: { live: LiveDashboard }) {
   );
 }
 
-function Upcoming() {
+function Upcoming({ live }: { live: LiveDashboard }) {
+  const { data: integrations = [] } = useIntegrations();
+  const t = useTimer();
+  const cal = integrations.find((i) => i.category === "calendar" && i.available);
+  const connected = cal && (cal.status === "connected" || cal.status === "error");
+  const byId = new Map(live.projects.map((r) => [r.project.id, r.project]));
+  const today = new Date(live.liveNow).toDateString();
+  const dayLabel = (t0: number) => (new Date(t0).toDateString() === today ? "Today" : "Tomorrow");
+
   return (
     <Card className="p-5">
-      <SectionTitle>Upcoming</SectionTitle>
-      <div className="flex items-start gap-3 rounded-xl bg-raised/60 p-3.5 text-sm">
-        <CalendarDays size={16} className="mt-0.5 shrink-0 text-muted" />
-        <div>
-          <p className="font-medium">Calendar not connected</p>
-          <p className="mt-0.5 text-muted">Google Calendar arrives in Phase 3, so meetings and work blocks will show here.</p>
-          <Link to="/integrations" className="mt-2 inline-block text-xs font-medium text-accent hover:underline">See integrations →</Link>
+      <SectionTitle action={connected ? <Link to="/calendar" className="text-xs text-muted hover:text-fg">Calendar →</Link> : undefined}>Upcoming</SectionTitle>
+      {!connected ? (
+        <div className="flex items-start gap-3 rounded-xl bg-raised/60 p-3.5 text-sm">
+          <CalendarDays size={16} className="mt-0.5 shrink-0 text-muted" />
+          <div>
+            <p className="font-medium">Connect your calendar</p>
+            <p className="mt-0.5 text-muted">See meetings here, link them to projects, and compare planned time with tracked time.</p>
+            <Link to="/integrations" className="mt-2 inline-block text-xs font-medium text-accent hover:underline">Connect Google Calendar →</Link>
+          </div>
         </div>
-      </div>
+      ) : live.upcoming.length === 0 ? (
+        <p className="text-sm text-muted">Nothing on the calendar for the rest of today or tomorrow. Clear runway.</p>
+      ) : (
+        <ul className="space-y-1">
+          {live.upcoming.map((e) => {
+            const p = e.projectId ? byId.get(e.projectId) : undefined;
+            const now = e.startAt <= live.liveNow && e.endAt > live.liveNow;
+            const running = p && live.timer.status === "running" && live.timer.projectId === p.id;
+            return (
+              <li key={e.id} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-raised/60">
+                <span className="tabular w-[64px] shrink-0 whitespace-nowrap text-xs text-muted">
+                  {now ? <span className="font-medium text-good">Now</span> : e.allDay || dayLabel(e.startAt) !== "Today" ? (
+                    <span className="flex flex-col leading-tight">{dayLabel(e.startAt)}{!e.allDay && <span className="text-faint">{fmtTime(e.startAt)}</span>}</span>
+                  ) : fmtTime(e.startAt)}
+                </span>
+                {p ? <Dot color={p.color} /> : <span className="h-2 w-2 shrink-0 rounded-full border border-faint" />}
+                <span className="min-w-0 flex-1 truncate" title={e.title}>{e.title}</span>
+                {p && !running && !e.allDay && (
+                  <Button size="sm" variant="ghost" className="opacity-0 group-hover:opacity-100" onClick={() => t.start(p.id)} aria-label={`Track ${p.name}`}><Play size={12} /> {p.name}</Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Card>
   );
 }

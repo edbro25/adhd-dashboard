@@ -58,4 +58,26 @@ export const migrations: { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 2,
+    sql: `
+      -- Events synced from calendar integrations (Google Calendar first). Read-only copies.
+      CREATE TABLE calendar_events (
+        id TEXT PRIMARY KEY,                 -- "<integration>:<calendarId>:<eventId>"
+        integration_id TEXT NOT NULL,
+        calendar_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        start_at INTEGER NOT NULL,
+        end_at INTEGER NOT NULL,
+        all_day INTEGER NOT NULL DEFAULT 0,
+        location TEXT,
+        html_link TEXT,
+        project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+        project_source TEXT,                 -- 'auto' (title match) | 'manual' (user picked; NULL project = unlinked on purpose)
+        synced_at INTEGER NOT NULL
+      );
+      CREATE INDEX idx_cal_start ON calendar_events(start_at);
+      CREATE INDEX idx_cal_project ON calendar_events(project_id, start_at);
+    `,
+  },
 ];

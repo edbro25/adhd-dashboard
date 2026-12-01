@@ -11,7 +11,9 @@
 ## Secrets
 
 - API credentials (OAuth client IDs and secrets, AI provider keys) belong in `.env`, never in code or commits. `.env.example` documents the names only.
-- OAuth tokens obtained by integrations are stored in the local database and are never logged or exported in plain text.
+- OAuth tokens obtained by integrations are stored in the local database (`integrations.config`), not encrypted at rest.
+  Protect the `data/` folder like any other private file. Tokens are never sent to the browser, logged, or included in the JSON export.
+- OAuth uses PKCE and a one-time `state` value, and the callback is only reachable on `127.0.0.1`.
 - Integrations request the **minimum scopes** they need and are read-only by default.
   Any write action (sending email, creating events, running an AI agent action) requires an explicit, per-action user approval.
 

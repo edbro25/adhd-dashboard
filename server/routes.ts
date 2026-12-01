@@ -5,7 +5,9 @@ import { HttpError } from "./repo";
 import { pauseTimer, resumeTimer, startTimer, stopTimer } from "./timer";
 import { getDashboard } from "./dashboard";
 import { getAnalytics } from "./analytics";
-import { listIntegrations } from "./integrations/registry";
+import { integrationRouter } from "./integrations/routes";
+import type { RegistryOptions } from "./integrations/registry";
+import { linkEvent, listEvents } from "./calendar";
 import { removeSampleData, resetAll, seedSampleData } from "./seed";
 import { dayKey } from "./time";
 
@@ -16,7 +18,7 @@ const id = (req: Request) => {
   return n;
 };
 
-export function apiRouter(db: DB) {
+export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
   const r = express.Router();
   r.use(express.json({ limit: "256kb" }));
 
@@ -86,8 +88,21 @@ export function apiRouter(db: DB) {
     });
   });
 
-  // integrations (descriptors only in Phase 1)
-  r.get("/integrations", (_req, res) => res.json(listIntegrations(db)));
+  // integrations (Google Calendar live; others are descriptors)
+  r.use("/integrations", integrationRouter(db, integrationOptions));
+
+  // calendar events synced from integrations: /calendar/events?from=YYYY-MM-DD&to=YYYY-MM-DD
+  r.get("/calendar/events", (req, res) => {
+    const from = String(req.query.from ?? "");
+    const to = String(req.query.to ?? from);
+    if (!DAY_RE.test(from) || !DAY_RE.test(to) || from > to) throw new HttpError(400, "from/to must be YYYY-MM-DD and from ≤ to");
+    res.json(listEvents(db, from, to));
+  });
+  r.patch("/calendar/events/:eventId", (req, res) => {
+    const pid = req.body?.projectId;
+    if (pid !== null && !(Number.isInteger(pid) && pid > 0)) throw new HttpError(400, "projectId must be a project id or null");
+    res.json(linkEvent(db, req.params.eventId, pid));
+  });
 
   r.use((_req, _res, next) => next(new HttpError(404, "Not found")));
   r.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

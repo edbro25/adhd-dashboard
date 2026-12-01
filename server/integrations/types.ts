@@ -1,5 +1,6 @@
 // Integration plugin contract. Every integration is optional; the core never imports a specific plugin.
 // See docs/INTEGRATIONS.md for a walkthrough.
+import type { DB } from "../db";
 
 export type IntegrationStatus = "disconnected" | "connecting" | "connected" | "error";
 
@@ -9,22 +10,25 @@ export interface IntegrationScope {
   write?: boolean; // true if the scope can change data in the external service
 }
 
-/** Something an integration wants to show on a project card or timeline. */
-export interface ActivityItem {
-  id: string;
-  integrationId: string;
-  projectId: number | null;
-  title: string;
-  url?: string;
-  at: number; // epoch ms
-  kind: string; // "commit" | "pull_request" | "event" | "email" | ...
-}
+export type Fetch = typeof fetch;
 
 export interface IntegrationContext {
-  /** Read/write this integration's own config blob (tokens are stored here, never in the repo). */
-  getConfig<T = Record<string, unknown>>(): T;
-  setConfig(patch: Record<string, unknown>): void;
+  db: DB;
+  /** Injected so tests can mock the external API. */
+  fetch: Fetch;
   env: NodeJS.ProcessEnv;
+  /** Absolute URL the OAuth provider redirects back to (loopback, this machine only). */
+  redirectUri: string;
+  /** This integration's private config blob in the local DB. Tokens live here and never leave the server. */
+  getConfig<T extends object = Record<string, unknown>>(): T;
+  setConfig(patch: Record<string, unknown>): void;
+  replaceConfig(next: Record<string, unknown>): void;
+  setStatus(status: IntegrationStatus, error?: string | null): void;
+  now(): number;
+}
+
+export interface SyncResult {
+  items: number; // how many records were written
 }
 
 export interface Integration {
@@ -36,13 +40,17 @@ export interface Integration {
   scopes: IntegrationScope[];
   /** Env vars the user must set (e.g. OAuth client id). Shown in the UI when missing. */
   requiredEnv: string[];
+  /** false = descriptor only ("coming soon"). */
+  available: boolean;
   /** Begin auth. Returns a URL to open (OAuth) or null when no redirect is needed. */
   connect(ctx: IntegrationContext): Promise<{ authUrl: string | null }>;
   /** OAuth redirect handler. */
   handleCallback?(ctx: IntegrationContext, params: URLSearchParams): Promise<void>;
   disconnect(ctx: IntegrationContext): Promise<void>;
   /** Pull fresh data. Must be idempotent and safe to retry. */
-  sync(ctx: IntegrationContext): Promise<{ items: ActivityItem[] }>;
-  /** Optional per-project activity for cards (e.g. GitHub commits for a linked repo). */
-  projectActivity?(ctx: IntegrationContext, projectId: number): Promise<ActivityItem[]>;
+  sync(ctx: IntegrationContext): Promise<SyncResult>;
+  /** Safe, non-secret details for the UI (account name, calendar list…). Never return tokens. */
+  describe?(ctx: IntegrationContext): Record<string, unknown>;
+  /** Optional settings the UI can change (e.g. which calendars to sync). */
+  configure?(ctx: IntegrationContext, body: Record<string, unknown>): Promise<void>;
 }

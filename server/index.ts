@@ -5,6 +5,7 @@ import { openDb } from "./db";
 import { apiRouter } from "./routes";
 import { seedProjects, seedSampleData } from "./seed";
 import { recoverTimer } from "./timer";
+import { startSyncLoop } from "./integrations/registry";
 
 // Load .env if present (no dependency needed for KEY=VALUE files).
 if (fs.existsSync(".env"))
@@ -23,6 +24,8 @@ if (fresh) {
   else seedProjects(db);
 }
 recoverTimer(db);
+
+startSyncLoop(db); // background sync for connected integrations (every 10 min)
 
 const app = express();
 app.disable("x-powered-by");

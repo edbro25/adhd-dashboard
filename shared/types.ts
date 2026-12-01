@@ -57,7 +57,7 @@ export interface Settings {
     nearGoalMinutes: number; // "you're N minutes from your goal"
     quietHoursStart: string; // "21:00"
     quietHoursEnd: string; // "08:00"
-    types: { neglectedProject: boolean; nearGoal: boolean; goalReached: boolean; idle: boolean; openTasks: boolean };
+    types: { neglectedProject: boolean; nearGoal: boolean; goalReached: boolean; idle: boolean; openTasks: boolean; meeting: boolean };
   };
 }
 
@@ -80,7 +80,7 @@ export interface FocusSuggestion {
 
 export interface Insight {
   id: string;
-  kind: "neglectedProject" | "nearGoal" | "goalReached" | "idle" | "openTasks" | "streak" | "info";
+  kind: "neglectedProject" | "nearGoal" | "goalReached" | "idle" | "openTasks" | "streak" | "meeting" | "info";
   level: "info" | "nudge" | "celebrate";
   message: string;
   projectId?: number;
@@ -100,6 +100,37 @@ export interface DashboardData {
   timeline: (TimeEntry & { projectName: string; color: string })[];
   recentlyCompleted: (Task & { projectName: string; color: string })[];
   insights: Insight[];
+  upcoming: CalendarEvent[]; // ongoing + next events through tomorrow (empty when no calendar is connected)
+}
+
+export interface CalendarEvent {
+  id: string;
+  integrationId: string;
+  calendarId: string;
+  title: string;
+  startAt: number;
+  endAt: number;
+  allDay: boolean;
+  location: string | null;
+  htmlLink: string | null;
+  projectId: number | null;
+  projectSource: "auto" | "manual" | null;
+}
+
+export interface IntegrationInfo {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  phase: number;
+  scopes: { id: string; description: string; write?: boolean }[];
+  missingEnv: string[];
+  available: boolean;
+  status: "disconnected" | "connecting" | "connected" | "error";
+  lastSyncAt: number | null;
+  lastError: string | null;
+  account: string | null; // e.g. the connected Google account email
+  calendars?: { id: string; name: string; color: string | null; selected: boolean }[];
 }
 
 export interface AnalyticsDay {
