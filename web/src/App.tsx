@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Sidebar } from "./components/Sidebar";
 import { NowPlaying } from "./components/NowPlaying";
 import { useSettings } from "./lib/api";
@@ -11,6 +11,7 @@ import Calendar from "./pages/Calendar";
 import Analytics from "./pages/Analytics";
 import Integrations from "./pages/Integrations";
 import SettingsPage from "./pages/Settings";
+import MenuBar from "./pages/MenuBar";
 
 function useTheme() {
   const { data } = useSettings();
@@ -28,6 +29,8 @@ function useTheme() {
 export default function App() {
   useTheme();
   useNotifier();
+  // The menu bar panel is a standalone compact view with no sidebar.
+  if (useLocation().pathname === "/menubar") return <MenuBar />;
   return (
     <div className="flex h-full">
       <Sidebar />

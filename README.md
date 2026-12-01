@@ -37,6 +37,17 @@ npm run build
 npm start          # serves the dashboard and API together on http://localhost:3000
 ```
 
+### Menu bar app (macOS)
+
+A menu bar icon shows today's total. Click it for a compact panel with one-tap timers and quick task entry.
+It needs Rust (`brew install rustup && rustup default stable`). Then run:
+
+```bash
+npm run app:dev      # or: npm run app:build → src-tauri/target/release/bundle/macos/ADHD Dashboard.app
+```
+
+See [docs/MACOS.md](docs/MACOS.md).
+
 ### Configuration
 
 Copy `.env.example` to `.env` to change ports, the database location, or to start without sample data (`SEED_SAMPLE_DATA=false`).
@@ -51,11 +62,14 @@ Your goal, theme, notifications and projects are configured in the app.
 | `npm start` | Serve the built UI and API on :3000 |
 | `npm test` | Unit tests (timer state machine, day math, analytics, Today's Focus) |
 | `npm run seed` | **Wipe** the database and reload sample data |
+| `npm run app:dev` | Run the macOS menu bar app (debug) |
+| `npm run app:build` | Build `ADHD Dashboard.app` |
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md): stack, data model, local-first design, how Today's Focus and the score work
-- [Roadmap](docs/ROADMAP.md): Phase 1 (this) → macOS menu bar → integrations → AI assistant
+- [macOS menu bar app](docs/MACOS.md)
+- [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar (in progress) → integrations → AI assistant
 - [Writing an integration](docs/INTEGRATIONS.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 

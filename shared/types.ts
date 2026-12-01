@@ -51,7 +51,8 @@ export interface Settings {
   weekStartsOn: 0 | 1; // 0 Sunday, 1 Monday
   notifications: {
     enabled: boolean;
-    browser: boolean; // use the OS notification API when allowed
+    browser: boolean; // use the browser Notification API when allowed
+    native: boolean; // macOS notifications from the menu bar app
     idleReminderMinutes: number; // "no progress in N minutes"
     nearGoalMinutes: number; // "you're N minutes from your goal"
     quietHoursStart: string; // "21:00"

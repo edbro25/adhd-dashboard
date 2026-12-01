@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { "@shared": path.resolve(__dirname, "shared") } },
   server: {
+    host: "127.0.0.1",
     port: Number(process.env.PORT ?? 3000),
     strictPort: true,
     proxy: { "/api": `http://127.0.0.1:${API_PORT}` },

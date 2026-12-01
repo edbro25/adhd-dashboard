@@ -10,6 +10,7 @@ export function useNotifier() {
   const { data: settings } = useSettings();
   const seen = useRef<Set<string>>(new Set());
   useEffect(() => {
+    if ("__TAURI__" in window) return; // the Mac app sends native notifications itself
     if (!data || !settings?.notifications.enabled || !settings.notifications.browser) return;
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
     const key = `notified:${data.date}`;

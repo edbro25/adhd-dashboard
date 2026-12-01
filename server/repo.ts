@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifications: {
     enabled: true,
     browser: false,
+    native: true,
     idleReminderMinutes: 120,
     nearGoalMinutes: 30,
     quietHoursStart: "21:00",

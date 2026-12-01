@@ -55,6 +55,7 @@ export default function SettingsPage() {
             }} />
           )}
         </Row>
+        <Row label="macOS notifications" hint="from the menu bar app"><Toggle label="macOS notifications" checked={n.native} onChange={(v) => setN({ native: v })} /></Row>
         <div className="grid grid-cols-2 gap-3 pt-1">
           <label><Label>Quiet hours start</Label><Input type="time" value={n.quietHoursStart} onChange={(e) => setN({ quietHoursStart: e.target.value })} /></label>
           <label><Label>Quiet hours end</Label><Input type="time" value={n.quietHoursEnd} onChange={(e) => setN({ quietHoursEnd: e.target.value })} /></label>
@@ -68,7 +69,6 @@ export default function SettingsPage() {
           <Row label="No progress for a while"><Toggle label="Idle" checked={n.types.idle} onChange={(v) => setType("idle", v)} /></Row>
           <Row label="Projects piling up open tasks"><Toggle label="Open tasks" checked={n.types.openTasks} onChange={(v) => setType("openTasks", v)} /></Row>
         </div>
-        <p className="text-xs text-faint">Weekly summaries and native macOS notifications arrive with the menu bar app in Phase 2.</p>
       </Section>
 
       <Section title="Your data" desc="Everything is stored in data/adhd-dashboard.db on this computer. Nothing is uploaded.">

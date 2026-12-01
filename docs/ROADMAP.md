@@ -2,7 +2,7 @@
 
 Each phase ships only when the previous one works well day to day.
 
-## Phase 1: Working MVP ✅ (this release)
+## Phase 1: Working MVP ✅
 - Dashboard: date, score, today's total, goal progress, time remaining, celebration state
 - Five default projects, plus create, edit, recolor, set targets, archive, reorder
 - Start / pause / resume / stop timers, with one active timer that survives restarts
@@ -13,12 +13,13 @@ Each phase ships only when the previous one works well day to day.
 - In-app nudges and optional browser notifications, with quiet hours
 - SQLite persistence, JSON export, removable sample data
 
-## Phase 2: macOS app
-- Tauri shell that starts the same Node server as a sidecar, so there's one database and one set of logic
-- Menu bar (tray) icon with a compact panel: today's total, goal ring, project shortcuts, start/pause, quick task, "Open dashboard"
-- Native macOS notifications (replacing browser notifications), weekly summary
-- Idle detection ("you've been away 20 min, keep or discard?") for reliable background tracking
-- Launch at login
+## Phase 2: macOS app (in progress, see [MACOS.md](MACOS.md))
+- ✅ Tauri menu bar app sharing the same server and database as the browser
+- ✅ Tray title with today's total and timer state; compact panel with goal progress, Today's Focus, one-tap timers, quick task, "Open dashboard"
+- ✅ Native macOS notifications for nudges, launch at login, single instance
+- ⏳ Idle detection ("you've been away 20 min, keep or discard?")
+- ⏳ Weekly summary notification
+- ⏳ Standalone .app (bundled Node sidecar), signing and notarization
 
 ## Phase 3: Integrations
 1. Google Calendar: upcoming meetings, planned blocks vs. tracked time, link events to projects
