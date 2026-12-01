@@ -69,7 +69,7 @@ Your goal, theme, notifications and projects are configured in the app.
 
 - [Architecture](docs/ARCHITECTURE.md): stack, data model, local-first design, how Today's Focus and the score work
 - [macOS menu bar app](docs/MACOS.md)
-- [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar (in progress) → AI assistant → integrations
+- [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar (in progress) → integrations → AI assistant
 - [Writing an integration](docs/INTEGRATIONS.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
