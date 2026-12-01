@@ -21,7 +21,7 @@ Get gentle nudges toward whatever you've neglected. Everything runs on your own 
 Requires **Node.js 18.18+** (Node 20 or 22 LTS recommended: Node 18 is end-of-life, and the latest Vitest and React Router security releases need 20+).
 
 ```bash
-git clone https://github.com/<you>/adhd-dashboard.git
+git clone https://github.com/edbro25/adhd-dashboard.git
 cd adhd-dashboard
 npm install
 npm run dev
