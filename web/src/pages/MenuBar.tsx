@@ -8,7 +8,12 @@ import { AwayPrompt } from "../components/AwayPrompt";
 
 /** Talks to the Mac app when running inside it; falls back to plain browser behaviour. */
 const tauri = () => (window as any).__TAURI__?.core as { invoke: (cmd: string) => Promise<unknown> } | undefined;
-const native = (cmd: "open_dashboard" | "hide_panel" | "refresh") => tauri()?.invoke(cmd);
+/** Call a Mac-app command. Failures are reported to the server log instead of disappearing silently. */
+const native = (cmd: "open_dashboard" | "hide_panel" | "refresh") =>
+  tauri()?.invoke(cmd).catch((e: unknown) => {
+    void fetch("/api/client-log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: "menubar", message: `${cmd} failed: ${String(e)}` }) });
+    throw e;
+  });
 
 /**
  * Compact panel shown from the macOS menu bar (also viewable at /menubar in a browser).
@@ -23,13 +28,23 @@ export default function MenuBar() {
   const input = useRef<HTMLInputElement>(null);
   const addTask = useApiMutation((b: { title: string; projectId: number }) => api("/tasks", { method: "POST", json: b }));
   const inApp = !!tauri();
+  const [openError, setOpenError] = useState(false);
+  const openDashboard = async () => {
+    setOpenError(false);
+    if (!inApp) return void window.open("/", "_blank");
+    try {
+      await native("open_dashboard");
+    } catch {
+      setOpenError(true);
+    }
+  };
 
   useEffect(() => {
     // Transparent window: the rounded panel below is the only visible surface.
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
     const onShow = () => queryClient.invalidateQueries();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && native("hide_panel");
+    const onKey = (e: KeyboardEvent) => void (e.key === "Escape" && native("hide_panel")?.catch(() => undefined));
     window.addEventListener("panel-shown", onShow);
     window.addEventListener("keydown", onKey);
     return () => {
@@ -41,8 +56,17 @@ export default function MenuBar() {
   // Tell the tray to refresh its title whenever the timer changes.
   const timerKey = q.data ? `${q.data.timer.status}:${q.data.timer.projectId}` : "";
   useEffect(() => {
-    if (timerKey) native("refresh");
+    if (timerKey) native("refresh")?.catch(() => undefined);
   }, [timerKey]);
+
+  // Once per load, confirm the panel can talk to the Mac app (shows up in the server log either way).
+  useEffect(() => {
+    if (!inApp) return;
+    native("refresh")?.then(
+      () => void fetch("/api/client-log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: "menubar", message: "app bridge ok" }) }),
+      () => undefined,
+    );
+  }, [inApp]);
 
   const shell = (children: React.ReactNode) => (
     <div className={cn("flex h-screen flex-col", inApp && "p-2")}>
@@ -172,7 +196,8 @@ export default function MenuBar() {
       {/* Footer */}
       <div className="flex items-center justify-between border-t border-line px-3 py-2">
         <span className="text-[11px] text-faint">Score {live.score}{live.streakDays > 0 && ` · ${live.streakDays}-day streak`}</span>
-        <Button size="sm" variant="ghost" onClick={() => (inApp ? native("open_dashboard") : window.open("/", "_blank"))}>
+        {openError && <span className="text-[11px] text-red-500">Couldn't open. Go to localhost:3000</span>}
+        <Button size="sm" variant="ghost" onClick={openDashboard}>
           Open dashboard <ExternalLink size={12} />
         </Button>
       </div>

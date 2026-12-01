@@ -32,6 +32,13 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
   const dash = () => getDashboard(db);
 
   r.get("/health", (_req, res) => res.json({ ok: true }));
+  // Lets the menu bar panel report problems talking to the Mac app (otherwise invisible). Short, plain text only.
+  r.post("/client-log", (req, res) => {
+    const source = String(req.body?.source ?? "client").replace(/[^\w-]/g, "").slice(0, 20);
+    const message = String(req.body?.message ?? "").replace(/[\r\n]+/g, " ").slice(0, 300);
+    console.log(`[${source}] ${message}`);
+    res.status(204).end();
+  });
   r.get("/dashboard", (_req, res) => res.json(dash()));
 
   // timer

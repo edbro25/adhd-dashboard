@@ -49,16 +49,25 @@ fn toggle_panel(app: &AppHandle) {
     let _ = win.eval("window.dispatchEvent(new Event('panel-shown'))");
 }
 
-fn open_dashboard_in_browser(app: &AppHandle) {
-    let _ = app.opener().open_url(server::BASE.replace("127.0.0.1", "localhost"), None::<&str>);
+/// Open the full dashboard in the default browser. Falls back to macOS `open` if the opener plugin fails.
+fn open_dashboard_in_browser(app: &AppHandle) -> Result<(), String> {
+    let url = server::BASE.replace("127.0.0.1", "localhost");
+    if let Err(e) = app.opener().open_url(&url, None::<&str>) {
+        std::process::Command::new("/usr/bin/open")
+            .arg(&url)
+            .status()
+            .map_err(|e2| format!("Couldn't open the browser ({e}; {e2})"))
+            .and_then(|s| if s.success() { Ok(()) } else { Err(format!("Couldn't open the browser ({e})")) })?;
+    }
     if let Some(w) = app.get_webview_window(PANEL) {
         let _ = w.hide();
     }
+    Ok(())
 }
 
 #[tauri::command]
-fn open_dashboard(app: AppHandle) {
-    open_dashboard_in_browser(&app);
+fn open_dashboard(app: AppHandle) -> Result<(), String> {
+    open_dashboard_in_browser(&app)
 }
 
 #[tauri::command]
@@ -142,7 +151,9 @@ fn main() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id().as_ref() {
-                    "open" => open_dashboard_in_browser(app),
+                    "open" => {
+                        let _ = open_dashboard_in_browser(app);
+                    }
                     "login" => {
                         let al = app.autolaunch();
                         let on = al.is_enabled().unwrap_or(false);

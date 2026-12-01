@@ -1,8 +1,23 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "panel",
-  "description": "The menu bar panel loads the local dashboard server and may call the app's own commands.",
-  "windows": ["panel"],
-  "remote": { "urls": ["http://127.0.0.1:3000/*", "http://localhost:3000/*"] },
-  "permissions": ["core:default", "notification:default", "autostart:default", "opener:default"]
+  "description": "The menu bar panel is served by the local dashboard server (a remote origin to Tauri), so each app command it uses is allowed explicitly.",
+  "windows": [
+    "panel"
+  ],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:3000/*",
+      "http://localhost:3000/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "notification:default",
+    "autostart:default",
+    "opener:default",
+    "allow-open-dashboard",
+    "allow-hide-panel",
+    "allow-refresh"
+  ]
 }
