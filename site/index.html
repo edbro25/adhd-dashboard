@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADHD Dashboard: what should I work on right now?</title>
+  <meta name="description" content="An open-source, local-first productivity command center for people juggling many projects. One-click timers, a daily goal, Today's Focus, and an optional AI assistant. Free for macOS." />
+  <meta property="og:title" content="ADHD Dashboard" />
+  <meta property="og:description" content="A local-first productivity command center for people juggling many projects. Try the live demo in your browser." />
+  <meta property="og:image" content="https://edbro25.github.io/adhd-dashboard/assets/dashboard.png" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="icon" href="assets/icon.png" />
+  <style>
+    :root {
+      --bg: #0b0d12; --panel: #13161d; --line: #23272f; --text: #e8eaee; --muted: #9aa1ad;
+      --blue: #3987e5; --blue-2: #5b9ef0; --amber: #e5a93a;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--blue-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    nav .links { display: flex; gap: 22px; font-size: 15px; }
+    nav .links a { color: var(--muted); }
+    nav .links a:hover { color: var(--text); text-decoration: none; }
+
+    .hero { text-align: center; padding: 64px 0 40px; }
+    .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 18px; }
+    .hero h1 em { font-style: normal; color: var(--blue-2); }
+    .hero p { font-size: 19px; color: var(--muted); max-width: 640px; margin: 0 auto 32px; }
+    .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 10px;
+      font-weight: 600; font-size: 15px; border: 1px solid var(--line); color: var(--text); background: var(--panel);
+    }
+    .btn:hover { text-decoration: none; border-color: #3a404b; }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: white; }
+    .btn.primary:hover { background: var(--blue-2); }
+    .fine { font-size: 13px; color: var(--muted); margin-top: 14px; }
+
+    .shot { margin: 40px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line);
+      box-shadow: 0 30px 80px -20px rgba(57,135,229,.25), 0 0 0 1px rgba(255,255,255,.02); }
+    .shot img { display: block; width: 100%; height: auto; }
+
+    section { padding: 72px 0 0; }
+    h2 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .lede { color: var(--muted); margin: 0 0 32px; max-width: 680px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+    .card h3 { margin: 0 0 6px; font-size: 17px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .tag { display: inline-block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--amber); margin-bottom: 8px; }
+
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .split .shot { margin: 0; }
+    @media (max-width: 760px) { .split { grid-template-columns: 1fr; } nav .links a.hide-sm { display: none; } }
+
+    ol.steps { padding-left: 20px; margin: 0; color: var(--muted); }
+    ol.steps li { margin: 6px 0; }
+    ol.steps strong { color: var(--text); }
+    pre { background: #0e1117; border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; font-size: 14px; line-height: 1.5; margin: 12px 0 0; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .docs a { display: block; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
+    .docs a span { display: block; color: var(--muted); font-size: 14px; }
+    .docs a:hover { border-color: #3a404b; text-decoration: none; }
+
+    footer { margin-top: 88px; padding: 28px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="./"><img src="assets/icon.png" alt="" />ADHD Dashboard</a>
+      <div class="links">
+        <a href="#features" class="hide-sm">Features</a>
+        <a href="#install" class="hide-sm">Install</a>
+        <a href="#docs" class="hide-sm">Docs</a>
+        <a href="https://github.com/edbro25/adhd-dashboard">GitHub</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <h1>What should I work on<br /><em>right now?</em></h1>
+      <p>A free, open-source productivity command center for people juggling many projects.
+        One-click timers, a daily goal across everything, and a gentle nudge toward whatever you've been avoiding.
+        It runs on your Mac, and your data stays there.</p>
+      <div class="cta">
+        <a class="btn primary" href="demo/">Try the live demo →</a>
+        <a class="btn" href="https://github.com/edbro25/adhd-dashboard/releases/latest">Download for Mac</a>
+        <a class="btn" href="https://github.com/edbro25/adhd-dashboard">View on GitHub</a>
+      </div>
+      <div class="fine">The demo runs entirely in your browser with sample data. Nothing is sent anywhere.</div>
+      <div class="shot"><img src="assets/dashboard.png" alt="The dashboard: daily goal ring at 58%, Today's Focus suggesting Yankee Clipper, and an AI-planned day" width="1440" height="1000" /></div>
+    </header>
+
+    <section id="features">
+      <h2>Built for brains that switch tasks</h2>
+      <p class="lede">Every screen answers one question. No setup marathons, no accounts, no streak-shaming.</p>
+      <div class="grid">
+        <div class="card"><span class="tag">Timers</span><h3>One click to start</h3><p>A timer per project. Only one runs at a time, and it survives restarts and reboots.</p></div>
+        <div class="card"><span class="tag">Daily goal</span><h3>One goal, all projects</h3><p>A combined target (3 hours by default) with live progress, time remaining and a small celebration.</p></div>
+        <div class="card"><span class="tag">Today's Focus</span><h3>Decides for you</h3><p>Recommends which project to work on next and for how long, based on what you actually tracked today.</p></div>
+        <div class="card"><span class="tag">Analytics</span><h3>Real numbers only</h3><p>Day, week, month, year and custom ranges, all computed from tracked time and never estimated.</p></div>
+        <div class="card"><span class="tag">Menu bar</span><h3>Always one glance away</h3><p>Today's total in the menu bar, one-tap timers, and a heads-up when you step away mid-timer.</p></div>
+        <div class="card"><span class="tag">Private</span><h3>Local-first</h3><p>One SQLite file on your disk. The server only listens on localhost. No telemetry, no account.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Connect what you already use</h2>
+      <p class="lede">Optional and read-only by default. Nothing is sent, created or changed without your approval.</p>
+      <div class="split">
+        <div class="shot"><img src="assets/analytics.png" alt="Analytics: tracked time per day by project" loading="lazy" width="1440" height="1000" /></div>
+        <div class="shot"><img src="assets/delegate.png" alt="Delegate: proposals from the AI assistant waiting for approval" loading="lazy" width="1440" height="1000" /></div>
+      </div>
+      <div class="grid" style="margin-top:16px">
+        <div class="card"><span class="tag">Calendar</span><h3>Google Calendar</h3><p>Upcoming meetings on the dashboard, planned vs. tracked time, and a nudge before each meeting. Multiple accounts.</p></div>
+        <div class="card"><span class="tag">Email</span><h3>Gmail</h3><p>Threads waiting on you and follow-ups, linked to projects. Reads metadata only, never message bodies.</p></div>
+        <div class="card"><span class="tag">Code</span><h3>GitHub</h3><p>Commits, pull requests and issues per project, in a development activity feed.</p></div>
+        <div class="card"><span class="tag">AI</span><h3>Claude assistant</h3><p>Plan my day, project check-ins, and delegated tasks you approve one action at a time. Bring your own API key.</p></div>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>Install</h2>
+      <p class="lede">Free and MIT-licensed. Use the Mac app, or run it from source on any OS with Node.js.</p>
+      <div class="split">
+        <div class="card">
+          <h3>Mac app</h3>
+          <ol class="steps">
+            <li><a href="https://github.com/edbro25/adhd-dashboard/releases/latest">Download the latest <code>.dmg</code></a> (Apple silicon).</li>
+            <li>Drag <strong>ADHD Dashboard</strong> into Applications.</li>
+            <li>The app isn't notarized yet, so macOS warns the first time. Open it once, then go to
+              System Settings → Privacy &amp; Security and click <strong>Open Anyway</strong>.</li>
+            <li>Look for the check-mark in your menu bar.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>From source</h3>
+          <p>Needs Node.js 24 LTS. Opens at <code>localhost:3000</code> with sample data.</p>
+<pre><code>git clone https://github.com/edbro25/adhd-dashboard.git
+cd adhd-dashboard
+npm install
+npm run dev</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="docs">
+      <h2>Docs</h2>
+      <p class="lede">Everything lives in the repository.</p>
+      <div class="docs">
+        <a href="https://github.com/edbro25/adhd-dashboard/blob/main/docs/WALKTHROUGH.md">Walkthrough<span>Every feature, step by step</span></a>
+        <a href="https://github.com/edbro25/adhd-dashboard/blob/main/docs/MACOS.md">Mac menu bar app<span>Install, build, away detection</span></a>
+        <a href="https://github.com/edbro25/adhd-dashboard/blob/main/docs/ARCHITECTURE.md">Architecture<span>Stack, data model, how Focus works</span></a>
+        <a href="https://github.com/edbro25/adhd-dashboard/blob/main/docs/GOOGLE_CALENDAR.md">Google Calendar<span>Connect one or more accounts</span></a>
+        <a href="https://github.com/edbro25/adhd-dashboard/blob/main/docs/GMAIL.md">Gmail<span>Metadata-only inbox triage</span></a>
+        <a href="https://github.com/edbro25/adhd-dashboard/blob/main/docs/GITHUB.md">GitHub<span>Fine-grained token setup</span></a>
+        <a href="https://github.com/edbro25/adhd-dashboard/blob/main/docs/AI.md">AI assistant<span>What's sent, what it costs</span></a>
+        <a href="https://github.com/edbro25/adhd-dashboard/blob/main/docs/ROADMAP.md">Roadmap<span>What's done and what's next</span></a>
+      </div>
+    </section>
+
+    <footer>
+      <span>ADHD Dashboard · MIT License</span>
+      <span><a href="https://github.com/edbro25/adhd-dashboard">GitHub</a> · <a href="https://github.com/edbro25/adhd-dashboard/issues">Report an issue</a> · <a href="https://github.com/edbro25/adhd-dashboard/blob/main/SECURITY.md">Security</a></span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -22,7 +22,7 @@ It does not have its own copy of your data or logic. It talks to the local serve
 
 ## Requirements
 
-- **To use it:** macOS 12+ (Apple silicon). The app is self-contained, with Node.js 24 and the server bundled inside (~130 MB).
+- **To use it:** macOS 12+ (Apple silicon). Download the `.dmg` from [Releases](https://github.com/edbro25/adhd-dashboard/releases/latest), or build it yourself below. The app is self-contained, with Node.js 24 and the server bundled inside (~130 MB).
 - **To build it:** Node.js 24 LTS (`nvm use`), `npm install`, and Rust (`brew install rustup && rustup default stable`).
   The npm scripts add Homebrew's rustup to `PATH` themselves.
 
@@ -89,7 +89,9 @@ Turn all of them off with **Settings → macOS notifications**.
 ## Signing and distribution
 
 Builds are **ad-hoc signed** (`signingIdentity: "-"`): the whole bundle is sealed, so `codesign --verify --deep --strict` passes and macOS keeps
-permissions like notifications attached to the app. They run on the Mac that built them, and anyone else opening a downloaded copy has to right-click → **Open** the first time.
+permissions like notifications attached to the app. They run on the Mac that built them. Anyone opening a downloaded copy gets a warning the first time: open the app once,
+then go to **System Settings → Privacy & Security** and click **Open Anyway** (on macOS 14 and earlier, right-click the app → **Open** also works).
+If macOS says the app "is damaged", the download was quarantined: run `xattr -dr com.apple.quarantine "/Applications/ADHD Dashboard.app"`.
 To ship builds other people can open normally, sign with a Developer ID certificate and notarize. That needs an Apple Developer account ($99/year).
 
 ```bash

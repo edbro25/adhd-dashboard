@@ -2,6 +2,10 @@
 
 **A local-first productivity command center for people juggling many projects.**
 
+**[Try the live demo](https://edbro25.github.io/adhd-dashboard/demo/)** (runs in your browser with sample data) ·
+**[Download for Mac](https://github.com/edbro25/adhd-dashboard/releases/latest)** ·
+[Website](https://edbro25.github.io/adhd-dashboard/)
+
 ADHD Dashboard answers one question every time you open it: *what should I work on right now?*
 Track time across your projects with one click and see progress toward a combined daily goal.
 Get gentle nudges toward whatever you've neglected. Everything runs on your own machine. Your data stays there unless you connect an integration or ask the optional AI assistant for help, and then only what you allow.
@@ -42,6 +46,7 @@ npm start          # serves the dashboard and API together on http://localhost:3
 
 A menu bar icon shows today's total. Click it for a compact panel with one-tap timers and quick task entry.
 It warns you when you step away mid-timer and sends a weekly summary. The built app is self-contained, with Node and the server inside.
+Download it from [Releases](https://github.com/edbro25/adhd-dashboard/releases/latest) (Apple silicon; first launch: System Settings → Privacy & Security → **Open Anyway**), or build it yourself.
 Building it needs Rust (`brew install rustup && rustup default stable`):
 
 ```bash
@@ -66,6 +71,8 @@ Your goal, theme, notifications and projects are configured in the app.
 | `npm run seed` | **Wipe** the database and reload sample data |
 | `npm run app:dev` | Run the macOS menu bar app (debug) |
 | `npm run app:build` | Build `ADHD Dashboard.app` |
+| `npm run site:build` | Build the website and in-browser live demo into `site-dist/` |
+| `npm run site:preview` | Serve `site-dist/` like GitHub Pages does, on :4173 |
 
 ## Documentation
 

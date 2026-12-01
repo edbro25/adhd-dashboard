@@ -13,6 +13,11 @@
         var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", dark);
       } catch (e) {}
+      // Static hosting (the GitHub Pages live demo): 404.html sends deep links here as ?p=/route; restore the URL.
+      try {
+        var p = new URLSearchParams(location.search).get("p");
+        if (p && p.charAt(0) === "/") history.replaceState(null, "", location.pathname.replace(/\/$/, "") + p + location.hash);
+      } catch (e) {}
     </script>
   </head>
   <body>

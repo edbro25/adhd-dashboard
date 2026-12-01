@@ -10,3 +10,4 @@ data/*.db-*
 src-tauri/target/
 .claude/settings.local.json
 build/
+site-dist/

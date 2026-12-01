@@ -86,7 +86,13 @@ export default function SettingsPage() {
       <Section title="Your data" desc="Everything stays in one file on this computer. Nothing is uploaded.">
         <DataPath />
         <div className="flex flex-wrap gap-2">
-          <a href="/api/data/export"><Button size="sm"><Download size={13} /> Export JSON</Button></a>
+          <Button size="sm" onClick={async () => {
+            const data = await api<unknown>("/data/export");
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+            const link = Object.assign(document.createElement("a"), { href: url, download: `adhd-dashboard-${new Date().toISOString().slice(0, 10)}.json` });
+            link.click();
+            URL.revokeObjectURL(url);
+          }}><Download size={13} /> Export JSON</Button>
           <Button size="sm" onClick={() => confirm("Remove all sample time entries and sample tasks? Your own tracked time and projects stay.") && removeSample.mutate(undefined)}>Remove sample data</Button>
           <Button size="sm" variant="ghost" onClick={() => loadSample.mutate(undefined)}>Reload sample data</Button>
         </div>

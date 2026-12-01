@@ -1,3 +1,10 @@
+// Minimal database surface the migrations need, so they run on better-sqlite3 (Node) and sql.js (browser demo) alike.
+interface Migratable {
+  exec(sql: string): unknown;
+  prepare(sql: string): { get(...a: unknown[]): unknown; run(...a: unknown[]): unknown };
+  transaction(fn: (...a: any[]) => any): (...a: any[]) => any;
+}
+
 // Versioned schema migrations. Append new entries; never edit a released one.
 export const migrations: { version: number; sql: string }[] = [
   {
@@ -212,3 +219,15 @@ export const migrations: { version: number; sql: string }[] = [
     `,
   },
 ];
+
+export function migrate(db: Migratable) {
+  db.exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)");
+  const current = (db.prepare("SELECT MAX(version) v FROM schema_version").get() as { v: number | null }).v ?? 0;
+  for (const m of migrations) {
+    if (m.version <= current) continue;
+    db.transaction(() => {
+      db.exec(m.sql);
+      db.prepare("INSERT INTO schema_version VALUES (?, ?)").run(m.version, Date.now());
+    })();
+  }
+}

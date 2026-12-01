@@ -55,6 +55,8 @@ adhd-dashboard/
 ├─ shared/types.ts         types used by both server and web
 ├─ web/                    React SPA
 │  └─ src/{pages,components,lib}
+│     └─ demo/             live demo: sql.js (SQLite in WebAssembly) + an in-browser API router reusing server/ modules
+├─ site/                   website landing page (GitHub Pages; .github/workflows/pages.yml deploys it with the demo)
 ├─ docs/                   architecture, data model, integrations guide, roadmap
 └─ data/                   your local database (git-ignored)
 ```
@@ -115,3 +117,13 @@ See [INTEGRATIONS.md](./INTEGRATIONS.md).
 6. Analytics has daily, weekly, monthly, yearly, and custom ranges, all computed from entries.
 7. Settings covers the daily goal, theme, notifications, and quiet hours, plus "remove sample data".
 8. Unit tests cover day-splitting, aggregation, and focus selection.
+
+## Website and live demo
+
+`npm run site:build` produces the public site at https://edbro25.github.io/adhd-dashboard/: the landing page from `site/`, plus
+`/demo/`, the real dashboard built with `VITE_DEMO=1`. In demo mode `web/src/lib/api.ts` sends every call to
+`web/src/demo/backend.ts` instead of `fetch`: a small router over the same server modules (`repo`, `timer`, `dashboard`,
+`analytics`, …), running on sql.js through a better-sqlite3–compatible wrapper (`web/src/demo/sqlite.ts`). The schema comes from
+the same `server/migrations.ts`, so the demo can't drift from the app. Sample data, including calendar, inbox, GitHub and
+AI examples, is seeded in memory on each page load. Nothing is persisted or sent anywhere, and connecting accounts or calling
+Claude is disabled. The `.github/workflows/pages.yml` workflow tests and deploys it on every push to `main`.

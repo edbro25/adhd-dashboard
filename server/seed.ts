@@ -109,12 +109,3 @@ export function resetAll(db: DB) {
     db.exec("UPDATE timer_state SET status='idle', project_id=NULL, task_id=NULL, entry_id=NULL, session_started_at=NULL, session_accumulated_ms=0, segment_started_at=NULL");
   })();
 }
-
-// `npm run seed` → wipe and reseed
-if (process.argv[1]?.endsWith("seed.ts") && process.argv.includes("--reset")) {
-  const { openDb } = await import("./db");
-  const db = openDb();
-  resetAll(db);
-  seedSampleData(db);
-  console.log("Seeded sample data.");
-}

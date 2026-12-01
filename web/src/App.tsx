@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Sidebar } from "./components/Sidebar";
 import { NowPlaying } from "./components/NowPlaying";
-import { useSettings } from "./lib/api";
+import { IS_DEMO, useSettings } from "./lib/api";
+import { DemoBanner } from "./components/DemoBanner";
 import { useNotifier } from "./lib/notify";
 import Dashboard from "./pages/Dashboard";
 import Projects from "./pages/Projects";
@@ -36,6 +37,7 @@ export default function App() {
     <div className="flex h-full">
       <Sidebar />
       <main className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-10">
+        {IS_DEMO && <DemoBanner />}
         <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-8 sm:py-8">
           <Routes>
             <Route path="/" element={<Dashboard />} />
