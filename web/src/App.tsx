@@ -36,7 +36,7 @@ export default function App() {
   return (
     <div className="flex h-full">
       <Sidebar />
-      <main className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-10">
+      <main className="min-w-0 flex-1 overflow-y-auto overflow-x-clip pb-24 md:pb-10">
         {IS_DEMO && <DemoBanner />}
         <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-8 sm:py-8">
           <Routes>

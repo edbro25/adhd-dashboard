@@ -32,6 +32,17 @@ body {
   @apply bg-bg text-fg font-sans antialiased;
   font-feature-settings: "cv11", "ss01", "tnum";
 }
+
+/* Phones: the page never slides sideways. */
+html, body { overflow-x: clip; }
+/* Grid and flex children default to min-width: auto, so one long unbreakable line (a truncated title, a timestamp row)
+   stretches a whole card past the screen. Let them shrink; content that's too long truncates or wraps instead. */
+.grid > *, .flex > .flex-1 { min-width: 0; }
+@media (max-width: 767px) {
+  /* iPhone zooms in on any text field under 16px when tapped, and the zoomed page then scrolls sideways. */
+  /* :is() takes its most specific argument's weight, so this beats utility classes like text-xs on all three. */
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) { font-size: 16px; }
+}
 ::selection { background: rgb(var(--accent) / 0.3); }
 .tabular { font-variant-numeric: tabular-nums; }
 * { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
