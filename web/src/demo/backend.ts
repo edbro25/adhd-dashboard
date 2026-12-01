@@ -153,6 +153,7 @@ const num = (v: string) => {
 const notInDemo = () => { throw new HttpError(400, NOT_IN_DEMO); };
 
 on("GET", "/health", () => ({ ok: true }));
+on("GET", "/remote-access", () => ({ configured: false, protected: false, state: "off", hostname: null, error: null, viewer: { remote: false, email: null } }));
 on("GET", "/dashboard", (d) => getDashboard(d));
 on("POST", "/timer/start", (d, { body }) => (startTimer(d, Number(body.projectId), body.taskId ?? null), getDashboard(d)));
 on("POST", "/timer/pause", (d) => (pauseTimer(d), getDashboard(d)));

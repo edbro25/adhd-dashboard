@@ -33,3 +33,6 @@ Everything that connects to an outside service (integrations, then the AI assist
 - ✅ "Plan my day": focus blocks with first steps, built from tasks, tracked history, calendar, email and GitHub (each source opt-in, previewable)
 - ✅ Project check-ins: status, next action, blockers
 - ✅ Delegated agent tasks (email drafts, tasks, GitHub issues/comments, calendar blocks) with an explicit approve/edit/reject step for every action
+
+## Since then
+- ✅ Access from anywhere: Cloudflare Tunnel + Access, verified on the Mac ([REMOTE_ACCESS.md](REMOTE_ACCESS.md))

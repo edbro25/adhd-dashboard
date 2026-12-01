@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import type { Settings } from "@shared/types";
+import type { RemoteStatus } from "../../../server/remote";
 import { api, useApiMutation, useSettings } from "../lib/api";
 import { Button, Card, Input, Label, Segmented, Toggle } from "../components/ui";
 
@@ -83,6 +84,8 @@ export default function SettingsPage() {
         </div>
       </Section>
 
+      <RemoteAccessSection />
+
       <Section title="Your data" desc="Everything stays in one file on this computer. Nothing is uploaded.">
         <DataPath />
         <div className="flex flex-wrap gap-2">
@@ -113,6 +116,41 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
     </Card>
   );
 }
+const GUIDE = "https://github.com/edbro25/adhd-dashboard/blob/main/docs/REMOTE_ACCESS.md";
+
+/** Cloudflare Tunnel status: lets you open the dashboard on your phone or another computer while this Mac is awake. */
+function RemoteAccessSection() {
+  const { data: r } = useQuery({ queryKey: ["remote-access"], queryFn: () => api<RemoteStatus>("/remote-access"), refetchInterval: 15_000 });
+  if (!r) return null;
+  const url = r.hostname ? `https://${r.hostname}` : null;
+  const line: Record<RemoteStatus["state"], { dot: string; text: string }> = {
+    off: { dot: "bg-faint", text: "Off. Only this Mac can open the dashboard." },
+    "needs-access": { dot: "bg-warn", text: "Tunnel set up, but Cloudflare Access isn't, so it stays closed. Add your Access team and audience to .env." },
+    "missing-cloudflared": { dot: "bg-warn", text: "cloudflared isn't installed. Run: brew install cloudflared, then quit and reopen the app." },
+    starting: { dot: "bg-warn", text: "Connecting to Cloudflare…" },
+    connected: { dot: "bg-good", text: "On. You can open the dashboard from anywhere after signing in." },
+    error: { dot: "bg-red-500", text: `Can't reach Cloudflare${r.error ? `: ${r.error}` : ""}. Retrying.` },
+  };
+  const { dot, text } = line[r.state];
+  return (
+    <Section title="Access from anywhere" desc="Open this dashboard on your phone or another computer while this Mac is awake. Your data stays here; Cloudflare asks for your login first.">
+      {r.viewer.remote && (
+        <p className="rounded-lg bg-raised/60 px-3 py-2 text-sm">
+          You're viewing remotely{r.viewer.email ? ` as ${r.viewer.email}` : ""}. Connecting accounts only works on the Mac itself.
+        </p>
+      )}
+      <p className="flex items-start gap-2 text-sm">
+        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dot}`} />
+        <span>{text}</span>
+      </p>
+      <div className="flex flex-wrap gap-3 text-sm">
+        {url && r.state === "connected" && <a className="text-accent hover:underline" href={url} target="_blank" rel="noreferrer">{r.hostname}</a>}
+        <a className="text-accent hover:underline" href={GUIDE} target="_blank" rel="noreferrer">{r.configured ? "Setup guide" : "How to set it up (about 15 min)"}</a>
+      </div>
+    </Section>
+  );
+}
+
 function DataPath() {
   const { data } = useQuery({ queryKey: ["data-info"], queryFn: () => api<{ path: string }>("/data/info") });
   return data ? <p className="break-all rounded-lg bg-raised/60 px-3 py-2 font-mono text-xs text-muted">{data.path}</p> : null;

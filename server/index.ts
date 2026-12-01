@@ -6,6 +6,7 @@ import { apiRouter } from "./routes";
 import { seedProjects, seedSampleData } from "./seed";
 import { recoverTimer } from "./timer";
 import { startSyncLoop } from "./integrations/registry";
+import { createRemoteAccess } from "./remote";
 
 // The native SQLite module is built for one Node major version; fail with a clear message instead of a cryptic crash.
 const nodeMajor = Number(process.versions.node.split(".")[0]);
@@ -34,9 +35,13 @@ recoverTimer(db);
 
 startSyncLoop(db); // background sync for connected integrations (every 10 min)
 
+// Optional remote access through a Cloudflare Tunnel (docs/REMOTE_ACCESS.md). Off unless configured in .env.
+const remote = createRemoteAccess();
+
 const app = express();
 app.disable("x-powered-by");
-app.use("/api", apiRouter(db));
+app.use(remote.gate); // remote requests need a verified Cloudflare Access sign-in; local ones pass straight through
+app.use("/api", apiRouter(db, {}, remote));
 
 if (prod) {
   const dist = path.resolve(process.env.DIST_DIR ?? "dist"); // the Mac app points this at its bundled UI
@@ -47,7 +52,13 @@ if (prod) {
 // Bind to loopback only: your data is never reachable from the network.
 const server = app.listen(port, "127.0.0.1", () => {
   console.log(`ADHD Dashboard ${prod ? "running" : "API"} on http://localhost:${port}`);
+  remote.start();
 });
+for (const sig of ["SIGTERM", "SIGINT"] as const)
+  process.on(sig, () => {
+    remote.stop();
+    process.exit(0);
+  });
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code === "EADDRINUSE") {
     console.error(

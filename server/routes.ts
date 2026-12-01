@@ -9,6 +9,7 @@ import { integrationRouter } from "./integrations/routes";
 import { aiRouter } from "./ai/routes";
 import { agentRouter } from "./agent/routes";
 import type { RegistryOptions } from "./integrations/registry";
+import type { RemoteAccess } from "./remote";
 import { linkEvent, listEvents } from "./calendar";
 import { updateThread } from "./email";
 import { reportAway, resolveAway } from "./away";
@@ -24,7 +25,7 @@ const id = (req: Request) => {
   return n;
 };
 
-export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
+export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}, remote?: RemoteAccess) {
   const r = express.Router();
   r.use(express.json({ limit: "256kb" }));
 
@@ -32,6 +33,10 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
   const dash = () => getDashboard(db);
 
   r.get("/health", (_req, res) => res.json({ ok: true }));
+  // Remote access (Cloudflare Tunnel) status for Settings, including whether this page is being viewed remotely.
+  r.get("/remote-access", (_req, res) =>
+    res.json(remote?.status(res) ?? { configured: false, protected: false, state: "off", hostname: null, error: null, viewer: { remote: false, email: null } }),
+  );
   // Lets the menu bar panel report problems talking to the Mac app (otherwise invisible). Short, plain text only.
   r.post("/client-log", (req, res) => {
     const source = String(req.body?.source ?? "client").replace(/[^\w-]/g, "").slice(0, 20);

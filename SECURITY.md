@@ -4,9 +4,11 @@
 
 - The server binds to **127.0.0.1 only**. Nothing is reachable from your network.
 - All data is stored in a local SQLite file (`data/adhd-dashboard.db` by default), which is git-ignored.
-- There is no authentication in Phase 1, because only processes on your own machine can reach the API.
-  If you ever expose the port (for example via a tunnel), anyone who can reach it can read and change your data.
-  Don't do that until optional auth lands.
+- The local server has no login of its own, because only processes on your own machine can reach it.
+  Don't expose the port yourself (port forwarding, a plain tunnel): anyone who can reach it can read and change your data.
+- **Remote access** is built in instead ([docs/REMOTE_ACCESS.md](docs/REMOTE_ACCESS.md)): a Cloudflare Tunnel behind Cloudflare Access.
+  The app verifies Cloudflare's signed login token on every remote request and refuses all remote requests when Access isn't configured.
+  The tunnel only starts once Access is set up, and only while the app is running.
 
 ## Secrets
 
