@@ -5,6 +5,7 @@ import { upcomingEvents } from "./calendar";
 import { getAway } from "./away";
 import { devSummaries, recentActivity } from "./github";
 import { followUps, hasEmail, waitingByProject, waitingOnYou } from "./email";
+import { pendingCount } from "./agent/queue";
 import type { CalendarEvent, DashboardData, FocusSuggestion, Insight, Project, ProjectToday, Settings } from "../shared/types";
 
 /** Each project's share of the combined goal: its own target, or an even split. */
@@ -215,6 +216,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
       : [],
     upcoming,
     away: getAway(db, now),
+    agentPending: pendingCount(db),
     devActivity: recentActivity(db),
     email: { connected: hasEmail(db), waiting: waitingOnYou(db), followUps: followUps(db, now) },
   };

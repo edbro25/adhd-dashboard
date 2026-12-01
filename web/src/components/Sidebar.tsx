@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { BarChart3, CalendarDays, CheckSquare, FolderKanban, LayoutDashboard, Plug, Settings } from "lucide-react";
+import { BarChart3, Bot, CalendarDays, CheckSquare, FolderKanban, LayoutDashboard, Plug, Settings } from "lucide-react";
 import { cn } from "./ui";
 import { useDashboard } from "../lib/api";
 import { useLiveDashboard } from "../lib/live";
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/tasks", label: "Tasks", icon: CheckSquare },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/delegate", label: "Delegate", icon: Bot },
   { to: "/integrations", label: "Integrations", icon: Plug },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
@@ -34,6 +35,9 @@ export function Sidebar() {
               className={({ isActive }) => cn("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors", isActive ? "bg-raised text-fg" : "text-muted hover:bg-raised/60 hover:text-fg")}>
               <Icon size={16} strokeWidth={1.8} />
               {label}
+              {to === "/delegate" && (live?.agentPending ?? 0) > 0 && (
+                <span className="tabular ml-auto rounded-full bg-warn/20 px-1.5 text-[10px] font-semibold text-warn" title="Actions waiting for your approval">{live!.agentPending}</span>
+              )}
             </NavLink>
           ))}
         </nav>

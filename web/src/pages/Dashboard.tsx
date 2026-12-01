@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, CalendarDays, Check, CheckCircle2, CircleDot, Flame, GitCommitHorizontal, GitPullRequest, PartyPopper, Play, Plus, Sparkles, Target } from "lucide-react";
+import { Bell, Bot, CalendarDays, Check, CheckCircle2, CircleDot, Flame, GitCommitHorizontal, GitPullRequest, PartyPopper, Play, Plus, Sparkles, Target } from "lucide-react";
 import type { Project } from "@shared/types";
 import { api, useApiMutation, useDashboard, useIntegrations, useTimer } from "../lib/api";
 import { useLiveDashboard, type LiveDashboard } from "../lib/live";
@@ -35,6 +35,13 @@ export default function Dashboard() {
     <div className="space-y-8">
       <Header live={live} />
       <AwayPrompt data={live} />
+      {live.agentPending > 0 && (
+        <Link to="/delegate" className="flex items-center gap-3 rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm hover:bg-warn/15">
+          <Bot size={16} className="text-warn" />
+          <span className="flex-1"><b>{live.agentPending}</b> delegated action{live.agentPending === 1 ? " is" : "s are"} waiting for your approval.</span>
+          <span className="text-xs text-muted">Review →</span>
+        </Link>
+      )}
       <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr_1fr]">
         <GoalCard live={live} goalMs={goalMs} />
         <FocusCard live={live} />

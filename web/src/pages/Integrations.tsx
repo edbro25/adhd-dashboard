@@ -134,6 +134,13 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
                   </span>
                   <div className="flex gap-1">
                     {a.needsReconnect && <Button variant="primary" size="sm" onClick={() => connect(a.email)} disabled={act.isPending}>Reconnect</Button>}
+                    {!a.needsReconnect && a.canWrite === false && (
+                      <Button size="sm" variant="ghost" disabled={act.isPending} title="Needed only for delegated tasks; each use still asks for your approval"
+                        onClick={() => act.mutate({ path: "connect", json: { account: a.email, upgrade: i.category === "email" ? "drafts" : "events" } }, { onSuccess: (r: { authUrl: string | null }) => r.authUrl && (window.location.href = r.authUrl) })}>
+                        {i.category === "email" ? "Allow drafts" : "Allow adding events"}
+                      </Button>
+                    )}
+                    {a.canWrite && <span className="self-center text-[11px] text-faint">{i.category === "email" ? "drafts allowed" : "can add events"}</span>}
                     <Button size="sm" variant="ghost" disabled={act.isPending}
                       onClick={() => confirm(`Disconnect ${a.email}? Its synced events are removed from this computer and access is revoked at Google.`) && act.mutate({ path: "disconnect", json: { account: a.id } })}>
                       <Unplug size={13} /> Disconnect

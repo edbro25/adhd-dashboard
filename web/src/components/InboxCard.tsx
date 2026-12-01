@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { Check, Mail, Star } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Bot, Check, Mail, Star } from "lucide-react";
 import type { DashboardData, EmailThread, Project } from "@shared/types";
 import { api, queryClient } from "../lib/api";
 import { fmtRelative } from "../lib/format";
@@ -47,6 +47,7 @@ function Section({ title, hint, empty, threads, byId, projects, now, multi }: {
 }
 
 function Row({ t, p, projects, now, multi }: { t: EmailThread; p?: Project; projects: Project[]; now: number; multi: boolean }) {
+  const navigate = useNavigate();
   const update = useMutation({
     mutationFn: (body: { projectId?: number | null; done?: boolean }) => api<DashboardData>(`/email/threads/${encodeURIComponent(t.id)}`, { method: "PATCH", json: body }),
     onSuccess: (d) => queryClient.setQueryData(["dashboard"], d),
@@ -71,6 +72,11 @@ function Row({ t, p, projects, now, multi }: { t: EmailThread; p?: Project; proj
         {projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </select>
       <span className="w-14 shrink-0 text-right text-xs text-faint group-hover:hidden">{fmtRelative(t.lastAt, now)}</span>
+      <button onClick={() => navigate(`/delegate?thread=${encodeURIComponent(t.id)}&prompt=${encodeURIComponent(t.lastIsMine ? `Draft a friendly follow-up on "${t.subject}"` : `Draft a reply to ${t.lastFrom ?? "them"} about "${t.subject}"`)}`)}
+        title="Delegate: let Claude draft a reply for your approval" aria-label={`Delegate a reply to ${t.subject}`}
+        className="shrink-0 rounded-md p-1 text-faint opacity-0 hover:bg-raised hover:text-accent focus:opacity-100 group-hover:opacity-100">
+        <Bot size={14} />
+      </button>
       <button onClick={() => update.mutate({ done: true })} disabled={update.isPending} title="Done: hide until a new message arrives" aria-label={`Mark ${t.subject} done`}
         className="shrink-0 rounded-md p-1 text-faint opacity-0 hover:bg-raised hover:text-good focus:opacity-100 group-hover:opacity-100">
         <Check size={14} />

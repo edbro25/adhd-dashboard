@@ -156,6 +156,7 @@ export interface DashboardData {
   devActivity: DevActivity[]; // recent GitHub activity across linked repos (empty when not connected)
   email: { connected: boolean; waiting: EmailThread[]; followUps: EmailThread[] };
   away: AwayPeriod | null; // pending idle period to keep or discard
+  agentPending: number; // delegated actions waiting for approval
 }
 
 export interface AwayPeriod {
@@ -203,6 +204,7 @@ export interface IntegrationAccount {
   needsReconnect?: boolean; // true only when access expired/was revoked (temporary errors don't need the user)
   repos?: GithubRepoLink[]; // GitHub: repositories this account can see
   threads?: number; // Gmail: threads synced from the last 14 days
+  canWrite?: boolean; // Gmail: may create drafts; Calendar: may add events (opt-in, for agent delegation)
   calendars?: { id: string; name: string; color: string | null; selected: boolean; duplicateOf?: string }[];
 }
 
@@ -273,4 +275,32 @@ export interface AiRun<T> {
   outputTokens: number;
   costUsd: number;
   createdAt: number;
+}
+
+// ---------- Agent delegation ----------
+export type AgentActionKind = "task_create" | "task_update" | "gmail_draft" | "github_issue" | "github_comment" | "calendar_block";
+
+export interface AgentAction {
+  id: number;
+  runId: number;
+  kind: AgentActionKind;
+  payload: Record<string, unknown>;
+  status: "pending" | "done" | "rejected" | "failed";
+  result: { url?: string; note?: string } | null;
+  error: string | null;
+  createdAt: number;
+  decidedAt: number | null;
+}
+
+export interface AgentRun {
+  id: number;
+  prompt: string;
+  status: "running" | "done" | "failed";
+  summary: string | null;
+  error: string | null;
+  costUsd: number;
+  createdAt: number;
+  finishedAt: number | null;
+  steps: { tool: string; input: Record<string, unknown>; ok: boolean }[];
+  actions: AgentAction[];
 }

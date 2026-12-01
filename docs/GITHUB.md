@@ -46,3 +46,8 @@ so it's both safer and simpler for a local app.
 | Org repos missing | Make a token with that organization as *Resource owner*. The org may need to approve it |
 | No commits shown | Only the default branch is read. Check the commits are within 30 days |
 | "rate limit reached" | It retries automatically on the next sync |
+
+## Filing issues (for delegated tasks, optional)
+
+To let approved delegated tasks file issues or comments, edit your token on GitHub and set **Issues** to **Read and write** for the repos you want.
+Nothing is written without your approval. If the permission is missing, approving says so; fix it and click **Try again**.

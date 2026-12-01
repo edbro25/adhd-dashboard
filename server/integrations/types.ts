@@ -47,7 +47,7 @@ export interface Integration {
    * OAuth plugins return an auth URL to open (`account` pre-selects one when reconnecting).
    * Token plugins (e.g. GitHub fine-grained tokens) receive `token`, validate and store it, and return authUrl: null.
    */
-  connect(ctx: IntegrationContext, opts?: { account?: string; token?: string }): Promise<{ authUrl: string | null }>;
+  connect(ctx: IntegrationContext, opts?: { account?: string; token?: string; upgrade?: "drafts" | "events" }): Promise<{ authUrl: string | null }>;
   /** OAuth redirect handler. */
   handleCallback?(ctx: IntegrationContext, params: URLSearchParams): Promise<void>;
   /** Disconnect one account (multi-account plugins) or everything when `account` is omitted. */

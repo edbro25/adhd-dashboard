@@ -27,7 +27,8 @@ export function integrationRouter(db: DB, opts: RegistryOptions = {}) {
     try {
       const account = typeof req.body?.account === "string" ? req.body.account : undefined;
       const token = typeof req.body?.token === "string" ? req.body.token.trim() : undefined;
-      const result = await i.connect(makeContext(db, i, opts), { account, token });
+      const upgrade = req.body?.upgrade === "drafts" || req.body?.upgrade === "events" ? req.body.upgrade : undefined;
+      const result = await i.connect(makeContext(db, i, opts), { account, token, upgrade });
       // Token-based connections are complete right away: sync once so the UI has data.
       if (!result.authUrl) await runSync(db, i, opts);
       res.json(result);

@@ -23,6 +23,10 @@ The AI assistant is the only feature that sends dashboard data off your machine,
 It is off without a key, sends only when you click, sends only the sources you allow (see the preview in Integrations),
 never sends email bodies, and has no tools: it can't change anything. See [docs/AI.md](docs/AI.md).
 
+**Delegation** gives Claude read-only tools plus *proposal* tools. Proposals are stored, shown in full, and carried out by the app only after
+you approve each one. Write permissions (Gmail drafts, Calendar events, GitHub Issues) are separate opt-ins per account and are never used
+without an approval. Gmail access never includes sending.
+
 ## Reporting a vulnerability
 
 Please open a private security advisory on GitHub ("Security" → "Report a vulnerability") rather than a public issue.

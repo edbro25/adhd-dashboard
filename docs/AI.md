@@ -12,7 +12,8 @@ sends **only when you click**, and lets you see **exactly what goes**.
 - **Check in** (✨ on a project card): two sentences on where that project stands, the single next action, anything in the way,
   and how long to spend. **Start** begins the timer.
 
-It can't change anything: no tools, no agent loop, no writing to your calendar, email or GitHub. It returns a fixed format
+Plan my day and Check in can't change anything: no tools, no writing to your calendar, email or GitHub.
+(Delegation, below, can *propose* changes, which only happen after you approve each one.) It returns a fixed format
 the app validates, and any project name it invents is dropped.
 
 ## What gets sent
@@ -46,7 +47,26 @@ Nothing is sent in the background.
   and the AI card shows **spent this month**, calculated at list price ($4 per million input tokens, $20 per million output tokens).
 - **Remove key** forgets it locally. Also delete it in Claude Console if you won't use it again.
 
-## Not yet
+## Delegate (agent tasks with approval)
 
-Delegating tasks to agents (drafting replies, filing issues) is the next step. Every action will require an explicit approve/deny,
-and nothing will run without it.
+**Delegate** (sidebar) takes a task in plain words, for example "Reply to Jane: numbers by Thursday, and add a task to send them",
+or **Delegate** (🤖) on an email in the Inbox card. Claude works through it on your Mac:
+
+1. **It reads** what it needs through read-only tools: projects, tasks, calendar, the emails waiting on you (and, to write a reply,
+   the text of *that* thread, with quoted history removed), and linked GitHub activity. Each source follows the same toggles as above.
+2. **It proposes** actions with their full content. It can't perform anything itself.
+3. **You approve** each one, editing the text first if you like, or reject it. Only then does the app carry it out:
+
+| Action | What happens on approval | Permission needed (opt-in) |
+|---|---|---|
+| New / updated task | Added in ADHD Dashboard | none |
+| Gmail draft | Saved to your Gmail **Drafts**, in the right thread. **Never sent**: you send it yourself | Gmail row → **Allow drafts** (adds `gmail.compose`) |
+| GitHub issue or comment | Filed on the linked repo | Token's **Issues** permission → *Read and write* |
+| Calendar focus block | Added to your primary calendar | Calendar row → **Allow adding events** (adds `calendar.events`) |
+
+If a permission is missing, approving fails with exactly what to enable; fix it and click **Try again**.
+Every task shows **what it looked at** (each tool call) and what it cost. Pending approvals appear on the dashboard and as a badge on **Delegate**.
+
+How it's built: the agent loop runs locally via the Claude API tool runner (Claude Opus 5.5, medium effort, at most 10 steps and 6 proposals per task).
+Your tokens and the conversation stay on your machine; only the requests themselves go to Anthropic's API.
+Content from emails and issues is treated as data. Even if an email says "do X", the worst it can do is make Claude *propose* something you then reject.

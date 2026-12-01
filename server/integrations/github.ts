@@ -230,3 +230,34 @@ export const github: Integration = {
     if (!r.changes) throw new GitHubError("Unknown repository for that account", "bad_request");
   },
 };
+
+// ---------- used by agent delegation, only after the user approves ----------
+
+/** File an issue, or comment on an existing issue/PR, in a linked repository. Returns a link to it. */
+export async function githubWrite(
+  ctx: IntegrationContext,
+  p: { repo: string; title?: string; body: string; number?: number | null },
+): Promise<{ url: string }> {
+  const repo = ctx.db.prepare("SELECT account_id FROM github_repos WHERE lower(full_name) = lower(?) LIMIT 1").get(p.repo) as { account_id: string } | undefined;
+  if (!repo) throw new GitHubError(`${p.repo} isn't one of your connected repositories.`, "bad_request");
+  const acct = accounts(ctx).find((a) => a.id === repo.account_id);
+  if (!acct) throw new GitHubError("That repository's GitHub account isn't connected anymore.", "bad_request");
+  const path = p.number ? `/repos/${p.repo}/issues/${p.number}/comments` : `/repos/${p.repo}/issues`;
+  const res = await ctx.fetch(`${API}${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${acct.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "adhd-dashboard", "Content-Type": "application/json",
+    },
+    body: JSON.stringify(p.number ? { body: p.body } : { title: p.title, body: p.body }),
+  });
+  const json = (await res.json().catch(() => ({}))) as any;
+  if (res.status === 403 || res.status === 404)
+    throw new GitHubError(
+      `GitHub didn't allow writing to ${p.repo}. Edit your token (Settings → Developer settings → Fine-grained tokens) and set Issues to "Read and write" for this repo, then approve again.`,
+      "needs_permission",
+    );
+  if (res.status === 401) throw new GitHubError("GitHub rejected the token: it expired or was revoked.", "invalid_grant");
+  if (!res.ok) throw new GitHubError(json?.message ?? `GitHub API error (${res.status})`, "api");
+  return { url: json.html_url };
+}

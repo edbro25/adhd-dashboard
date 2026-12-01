@@ -171,4 +171,44 @@ export const migrations: { version: number; sql: string }[] = [
       CREATE INDEX idx_ai_results ON ai_results(kind, day, project_id);
     `,
   },
+  {
+    version: 7,
+    sql: `
+      -- Delegated tasks. The agent reads through read-only tools and *proposes* actions; nothing happens until approved.
+      CREATE TABLE agent_runs (
+        id INTEGER PRIMARY KEY,
+        prompt TEXT NOT NULL,
+        context TEXT NOT NULL DEFAULT '{}',   -- e.g. {"threadId": "..."} when delegated from an email
+        status TEXT NOT NULL,                 -- running | done | failed
+        summary TEXT,
+        error TEXT,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        cost_usd REAL NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        finished_at INTEGER
+      );
+      -- Audit trail: every tool the agent called and what it asked for.
+      CREATE TABLE agent_steps (
+        id INTEGER PRIMARY KEY,
+        run_id INTEGER NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+        tool TEXT NOT NULL,
+        input TEXT NOT NULL,
+        ok INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL
+      );
+      CREATE TABLE agent_actions (
+        id INTEGER PRIMARY KEY,
+        run_id INTEGER NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,                   -- task_create | task_update | gmail_draft | github_issue | github_comment | calendar_block
+        payload TEXT NOT NULL,                -- exactly what will be done (editable before approval)
+        status TEXT NOT NULL DEFAULT 'pending', -- pending | done | rejected | failed
+        result TEXT,                          -- e.g. {"url": "..."} after it ran
+        error TEXT,
+        created_at INTEGER NOT NULL,
+        decided_at INTEGER
+      );
+      CREATE INDEX idx_agent_actions_status ON agent_actions(status);
+    `,
+  },
 ];

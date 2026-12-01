@@ -12,6 +12,7 @@ import Analytics from "./pages/Analytics";
 import Integrations from "./pages/Integrations";
 import SettingsPage from "./pages/Settings";
 import MenuBar from "./pages/MenuBar";
+import Delegate from "./pages/Delegate";
 
 function useTheme() {
   const { data } = useSettings();
@@ -42,6 +43,7 @@ export default function App() {
             <Route path="/tasks" element={<Tasks />} />
             <Route path="/calendar" element={<Calendar />} />
             <Route path="/analytics" element={<Analytics />} />
+            <Route path="/delegate" element={<Delegate />} />
             <Route path="/integrations" element={<Integrations />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

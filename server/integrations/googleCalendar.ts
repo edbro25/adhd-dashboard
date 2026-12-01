@@ -13,6 +13,8 @@ import type { IntegrationAccount } from "../../shared/types";
 const ID = "google-calendar";
 const API = "https://www.googleapis.com/calendar/v3";
 const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.readonly"];
+// Only requested when the user clicks "Allow adding events" (agent delegation): create/edit events, nothing else.
+const EVENTS = "https://www.googleapis.com/auth/calendar.events";
 const PAST_DAYS = 30;
 const FUTURE_DAYS = 30;
 
@@ -184,7 +186,8 @@ export const googleCalendar: Integration = {
   async connect(ctx, opts) {
     const { clientId } = creds(ctx);
     if (!accounts(ctx).length) ctx.setStatus("connecting");
-    return { authUrl: startAuth({ integrationId: ID, clientId, redirectUri: ctx.redirectUri, scopes: SCOPES, now: ctx.now(), loginHint: opts?.account }).authUrl };
+    const scopes = opts?.upgrade === "events" ? [...SCOPES, EVENTS] : SCOPES;
+    return { authUrl: startAuth({ integrationId: ID, clientId, redirectUri: ctx.redirectUri, scopes, now: ctx.now(), loginHint: opts?.account }).authUrl };
   },
 
   async handleCallback(ctx, params) {
@@ -278,6 +281,7 @@ export const googleCalendar: Integration = {
       email: a.email,
       error: a.error,
       needsReconnect: !!a.needsReconnect,
+      canWrite: !!a.tokens?.scope?.includes("calendar.events"),
       calendars: a.calendars.map((c) => {
         const key = identity(a, c.id);
         const dup = c.selected && owner.has(key) ? owner.get(key) : undefined;
@@ -298,3 +302,38 @@ export const googleCalendar: Integration = {
     save(ctx, list);
   },
 };
+
+// ---------- used by agent delegation, only after the user approves ----------
+
+/** Add an event to an account's primary calendar. Returns a link to it. */
+export async function addEvent(
+  ctx: IntegrationContext,
+  p: { account?: string | null; title: string; start: string; end: string; description?: string | null },
+): Promise<{ url: string; account: string }> {
+  const list = accounts(ctx);
+  const acct = p.account ? list.find((a) => a.id === p.account!.toLowerCase()) : list.find((a) => a.tokens.scope.includes("calendar.events"));
+  if (!acct) throw new OAuthError(p.account ? `Calendar account ${p.account} isn't connected.` : 'No calendar allows adding events yet. Click "Allow adding events" on a Google Calendar account under Integrations, then approve again.', "bad_request");
+  if (!acct.tokens.scope.includes("calendar.events"))
+    throw new OAuthError(`Adding events isn't allowed for ${acct.email} yet. Click "Allow adding events" on its Calendar row under Integrations, then approve again.`, "needs_permission");
+  const start = Date.parse(p.start);
+  const end = Date.parse(p.end);
+  if (!(start < end)) throw new OAuthError("The event's end must be after its start.", "bad_request");
+  try {
+    const token = await accessToken(ctx, acct);
+    const res = await ctx.fetch(`${API}/calendars/primary/events`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        summary: p.title,
+        description: [p.description, "Added by ADHD Dashboard after you approved it."].filter(Boolean).join("\n\n"),
+        start: { dateTime: new Date(start).toISOString() },
+        end: { dateTime: new Date(end).toISOString() },
+      }),
+    });
+    const json = (await res.json().catch(() => ({}))) as any;
+    if (!res.ok) throw new Error(json?.error?.message ?? `Google Calendar couldn't add the event (${res.status})`);
+    return { url: json.htmlLink ?? "https://calendar.google.com", account: acct.email };
+  } finally {
+    ctx.replaceConfig({ accounts: list });
+  }
+}

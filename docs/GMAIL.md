@@ -48,3 +48,8 @@ No new credentials are needed: it uses the same `GOOGLE_CLIENT_ID` / `GOOGLE_CLI
 | "Access blocked" for an address | Add it under Audience → Test users |
 | An email you expected isn't in "Waiting on you" | It needs a project link, a star, or Gmail's Important marker. Star it in Gmail, or link it to a project |
 | A newsletter shows up | Click ✓ Done. It stays hidden until it gets a new message |
+
+## Drafts (for delegated tasks, optional)
+
+**Allow drafts** on a Gmail account adds the `gmail.compose` permission so approved delegated replies can be saved to your Drafts.
+The app still never sends: you open the draft and send it yourself. Enable the same Gmail API; no extra Cloud setup is needed.

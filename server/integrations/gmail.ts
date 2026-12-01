@@ -13,6 +13,8 @@ import type { IntegrationAccount } from "../../shared/types";
 const ID = "gmail";
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly"];
+// Only requested when the user clicks "Allow drafts" (agent delegation). Lets the app create drafts; it still never sends.
+const COMPOSE = "https://www.googleapis.com/auth/gmail.compose";
 export const WINDOW_DAYS = 14;
 // Skip noise Gmail already sorts away. Chats, spam and trash are excluded too.
 const QUERY = `newer_than:${WINDOW_DAYS}d -in:chats -in:spam -in:trash -category:promotions -category:social -category:forums`;
@@ -209,7 +211,8 @@ export const gmail: Integration = {
   async connect(ctx, opts) {
     const { clientId } = creds(ctx);
     if (!accounts(ctx).length) ctx.setStatus("connecting");
-    return { authUrl: startAuth({ integrationId: ID, clientId, redirectUri: ctx.redirectUri, scopes: SCOPES, now: ctx.now(), loginHint: opts?.account }).authUrl };
+    const scopes = opts?.upgrade === "drafts" ? [...SCOPES, COMPOSE] : SCOPES;
+    return { authUrl: startAuth({ integrationId: ID, clientId, redirectUri: ctx.redirectUri, scopes, now: ctx.now(), loginHint: opts?.account }).authUrl };
   },
 
   async handleCallback(ctx, params) {
@@ -274,7 +277,104 @@ export const gmail: Integration = {
     const counts = new Map(
       (ctx.db.prepare("SELECT account_id, COUNT(*) n FROM email_threads GROUP BY account_id").all() as { account_id: string; n: number }[]).map((r) => [r.account_id, r.n]),
     );
-    const out: IntegrationAccount[] = list.map((a) => ({ id: a.id, email: a.email, error: a.error, needsReconnect: !!a.needsReconnect, threads: counts.get(a.id) ?? 0 }));
+    const out: IntegrationAccount[] = list.map((a) => ({
+      id: a.id, email: a.email, error: a.error, needsReconnect: !!a.needsReconnect, threads: counts.get(a.id) ?? 0,
+      canWrite: !!a.tokens?.scope?.includes("gmail.compose"),
+    }));
     return { account: list[0]?.email ?? null, accounts: out };
   },
 };
+
+// ---------- used by agent delegation (only after the user approves, or to read a thread they delegated) ----------
+
+/** Run one authenticated Gmail request for an account, saving refreshed tokens. */
+async function withAccount<T>(ctx: IntegrationContext, accountId: string, fn: (acct: Account) => Promise<T>): Promise<T> {
+  const list = accounts(ctx);
+  const acct = list.find((a) => a.id === accountId);
+  if (!acct) throw new OAuthError(`Gmail account ${accountId} isn't connected.`, "bad_request");
+  try {
+    return await fn(acct);
+  } finally {
+    ctx.replaceConfig({ accounts: list }); // keep any refreshed token
+  }
+}
+
+const b64urlDecode = (s: string) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+const stripHtml = (h: string) => h.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, "").replace(/<br\s*\/?>|<\/p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ");
+function bodyText(part: any): string {
+  if (!part) return "";
+  if (part.mimeType === "text/plain" && part.body?.data) return b64urlDecode(part.body.data);
+  for (const p of part.parts ?? []) {
+    const t = bodyText(p);
+    if (t) return t;
+  }
+  if (part.mimeType === "text/html" && part.body?.data) return decodeEntities(stripHtml(b64urlDecode(part.body.data)));
+  return "";
+}
+/** Drop quoted history ("On … wrote:" and "> " lines) so each message shows only what's new. */
+const unquote = (t: string) => t.split(/\n(?:On .{0,200} wrote:|-{2,} ?Original Message ?-{2,})/)[0].split("\n").filter((l) => !l.startsWith(">")).join("\n").trim();
+
+/** The last few messages of a synced thread, as plain text, for drafting a reply. */
+export async function readThread(ctx: IntegrationContext, threadRowId: string) {
+  const row = ctx.db.prepare("SELECT account_id, thread_id, subject FROM email_threads WHERE id = ?").get(threadRowId) as { account_id: string; thread_id: string; subject: string } | undefined;
+  if (!row) throw new OAuthError("That email thread isn't in the dashboard (only the last 14 days are synced).", "bad_request");
+  return withAccount(ctx, row.account_id, async (acct) => {
+    const t = await get<any>(ctx, acct, `/threads/${row.thread_id}`, [["format", "full"]]);
+    const msgs = [...(t.messages ?? [])].sort((a, b) => Number(a.internalDate) - Number(b.internalDate)).slice(-5);
+    return {
+      account: acct.email,
+      subject: row.subject,
+      messages: msgs.map((m) => ({
+        from: header(m, "From"),
+        to: header(m, "To"),
+        date: new Date(Number(m.internalDate)).toISOString(),
+        isMine: (m.labelIds ?? []).includes("SENT"),
+        text: unquote(bodyText(m.payload)).slice(0, 3000),
+      })),
+      _replyTo: { threadId: row.thread_id, messageId: header(msgs[msgs.length - 1] ?? {}, "Message-ID"), lastFrom: header(msgs[msgs.length - 1] ?? {}, "From") },
+    };
+  });
+}
+
+const encodeHeader = (v: string) => (/^[\x20-\x7e]*$/.test(v) ? v : `=?UTF-8?B?${Buffer.from(v, "utf8").toString("base64")}?=`);
+
+/** Create a Gmail draft (never sends). Replies stay in their thread. Returns a link to the draft. */
+export async function createDraft(
+  ctx: IntegrationContext,
+  p: { account: string; to: string; subject: string; body: string; threadRowId?: string | null },
+): Promise<{ url: string }> {
+  return withAccount(ctx, p.account.toLowerCase(), async (acct) => {
+    if (!acct.tokens.scope.includes("gmail.compose"))
+      throw new OAuthError(`Drafts aren't allowed for ${acct.email} yet. Click "Allow drafts" on its Gmail row under Integrations, then approve again.`, "needs_permission");
+    let threadId: string | undefined;
+    let inReplyTo = "";
+    if (p.threadRowId) {
+      const row = ctx.db.prepare("SELECT thread_id FROM email_threads WHERE id = ?").get(p.threadRowId) as { thread_id: string } | undefined;
+      if (row) {
+        threadId = row.thread_id;
+        const t = await get<any>(ctx, acct, `/threads/${row.thread_id}`, [["format", "metadata"], ["metadataHeaders", "Message-ID"]]);
+        const last = [...(t.messages ?? [])].sort((a, b) => Number(a.internalDate) - Number(b.internalDate)).pop();
+        inReplyTo = last ? header(last, "Message-ID") : "";
+      }
+    }
+    const raw = [
+      `To: ${p.to}`,
+      `Subject: ${encodeHeader(p.subject)}`,
+      ...(inReplyTo ? [`In-Reply-To: ${inReplyTo}`, `References: ${inReplyTo}`] : []),
+      "MIME-Version: 1.0",
+      'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      p.body,
+    ].join("\r\n");
+    const token = await accessToken(ctx, acct);
+    const res = await ctx.fetch(`${API}/drafts`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { raw: Buffer.from(raw, "utf8").toString("base64url"), ...(threadId ? { threadId } : {}) } }),
+    });
+    const json = (await res.json().catch(() => ({}))) as any;
+    if (!res.ok) throw new Error(json?.error?.message ?? `Gmail couldn't create the draft (${res.status})`);
+    return { url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(acct.email)}#drafts?compose=${json.message?.id ?? ""}` };
+  });
+}

@@ -10,7 +10,7 @@ import type { Fetch } from "../integrations/types";
 
 export const MODEL = "claude-opus-5-5";
 // Opus 5.5 list price per million tokens (thinking tokens count as output).
-const PRICE = { input: 4, output: 20 };
+export const PRICE = { input: 4, output: 20 };
 
 export interface AiDeps {
   apiKey: string;
@@ -68,7 +68,7 @@ const CHECKIN_SCHEMA = {
 } as const;
 
 /** Turn SDK errors into messages a person can act on. */
-function friendly(e: unknown): HttpError {
+export function friendly(e: unknown): HttpError {
   if (e instanceof Anthropic.AuthenticationError) return new HttpError(400, "Claude rejected the API key. Check it in Integrations → AI assistant.");
   if (e instanceof Anthropic.PermissionDeniedError) return new HttpError(400, "This API key can't use the model. Check your Claude Console workspace.");
   if (e instanceof Anthropic.RateLimitError) return new HttpError(429, "Claude is rate-limiting this key right now. Try again in a minute.");

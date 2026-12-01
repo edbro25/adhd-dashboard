@@ -53,3 +53,8 @@ It never creates, edits or deletes events.
 | "Google access expired" | Click **Reconnect** (see the Testing-mode note above) |
 | Adding a second account just reconnects the first | On Google's account picker, choose **Use another account**. You may need to sign in to it in your browser first |
 | "Access blocked" for the second account | Add that account under **Audience → Test users** |
+
+## Adding events (for delegated tasks, optional)
+
+**Allow adding events** on a Calendar account adds the `calendar.events` permission so approved focus blocks can be created on your
+primary calendar. Nothing is ever added without your approval.
