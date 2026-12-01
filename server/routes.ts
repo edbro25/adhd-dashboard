@@ -8,6 +8,9 @@ import { getAnalytics } from "./analytics";
 import { integrationRouter } from "./integrations/routes";
 import type { RegistryOptions } from "./integrations/registry";
 import { linkEvent, listEvents } from "./calendar";
+import { reportAway, resolveAway } from "./away";
+import { claimWeeklySummary, weeklySummary } from "./summary";
+import { startOfWeek, addDays } from "./time";
 import { removeSampleData, resetAll, seedSampleData } from "./seed";
 import { dayKey } from "./time";
 
@@ -36,6 +39,25 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
   r.post("/timer/pause", (_req, res) => (pauseTimer(db), res.json(dash())));
   r.post("/timer/resume", (_req, res) => (resumeTimer(db), res.json(dash())));
   r.post("/timer/stop", (_req, res) => (stopTimer(db), res.json(dash())));
+
+  // away periods (reported by the menu bar app's idle detection)
+  r.post("/timer/away", (req, res) => {
+    reportAway(db, Number(req.body?.from), Number(req.body?.to));
+    res.json(dash());
+  });
+  r.post("/timer/away/resolve", (req, res) => {
+    const action = req.body?.action;
+    if (action !== "keep" && action !== "discard") throw new HttpError(400, "action must be keep or discard");
+    resolveAway(db, action);
+    res.json(dash());
+  });
+
+  // weekly summary: preview any time; "claim" returns it once per week when due (menu bar app)
+  r.get("/summary/weekly", (_req, res) => {
+    const s = repo.getSettings(db);
+    res.json(weeklySummary(db, addDays(startOfWeek(Date.now(), s.weekStartsOn), -7)));
+  });
+  r.post("/summary/weekly/claim", (_req, res) => res.json(claimWeeklySummary(db)));
 
   // projects
   r.get("/projects", (req, res) => res.json(repo.listProjects(db, req.query.all === "1")));
@@ -74,6 +96,7 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
   r.patch("/settings", (req, res) => res.json(repo.updateSettings(db, req.body)));
 
   // data management
+  r.get("/data/info", (_req, res) => res.json({ path: db.name }));
   r.post("/data/remove-sample", (_req, res) => (removeSampleData(db), res.json({ ok: true })));
   r.post("/data/load-sample", (_req, res) => (removeSampleData(db), seedSampleData(db), res.json({ ok: true })));
   r.post("/data/reset", (_req, res) => (resetAll(db), seedSampleData(db), res.json({ ok: true })));

@@ -8,6 +8,7 @@ import { fmtDuration, fmtRelative, fmtTime, pct } from "../lib/format";
 import { Button, Card, Dot, Empty, Input, Ring, SectionTitle, cn } from "../components/ui";
 import { ProjectCard } from "../components/ProjectCard";
 import { ProjectDialog } from "../components/ProjectDialog";
+import { AwayPrompt } from "../components/AwayPrompt";
 
 export function shareFor(p: Project, goal: number, active: number) {
   return p.dailyGoalMinutes > 0 ? p.dailyGoalMinutes : active ? Math.round(goal / active) : 0;
@@ -27,6 +28,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       <Header live={live} />
+      <AwayPrompt data={live} />
       <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr_1fr]">
         <GoalCard live={live} goalMs={goalMs} />
         <FocusCard live={live} />

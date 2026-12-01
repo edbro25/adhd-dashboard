@@ -70,7 +70,9 @@ pub fn run(app: AppHandle, poke: Receiver<()>) {
                         notified.clear();
                         notified_date = d.date.clone();
                     }
-                    notify(&app, &d, &mut notified);
+                    if notify(&app, &d, &mut notified) {
+                        weekly_summary(&app);
+                    }
                 }
             }
             Err(_) => set_title(&app, ""),
@@ -106,7 +108,8 @@ fn set_title(app: &AppHandle, title: &str) {
     }
 }
 
-fn notify(app: &AppHandle, d: &Dashboard, seen: &mut HashSet<String>) {
+/// Sends notifications for new nudges. Returns whether macOS notifications are wanted at all.
+fn notify(app: &AppHandle, d: &Dashboard, seen: &mut HashSet<String>) -> bool {
     let wants = ureq::get(&format!("{BASE}/api/settings"))
         .call()
         .ok()
@@ -120,5 +123,27 @@ fn notify(app: &AppHandle, d: &Dashboard, seen: &mut HashSet<String>) {
         if wants {
             let _ = app.notification().builder().title("ADHD Dashboard").body(&i.message).show();
         }
+    }
+    wants
+}
+
+#[derive(Deserialize)]
+struct Weekly {
+    due: bool,
+    title: Option<String>,
+    body: Option<String>,
+}
+
+/// Monday-morning recap. The server hands it out once per week, so asking every poll is safe.
+fn weekly_summary(app: &AppHandle) {
+    let Ok(res) = ureq::post(&format!("{BASE}/api/summary/weekly/claim")).timeout(Duration::from_secs(3)).call() else { return };
+    let Ok(w) = res.into_json::<Weekly>() else { return };
+    if w.due {
+        let _ = app
+            .notification()
+            .builder()
+            .title(w.title.unwrap_or_else(|| "Your week".into()))
+            .body(w.body.unwrap_or_default())
+            .show();
     }
 }

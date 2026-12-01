@@ -16,38 +16,81 @@ pub fn is_up() -> bool {
         .is_ok()
 }
 
-/// Where the adhd-dashboard checkout lives. Override with ADHD_DASHBOARD_HOME.
+/// Where the adhd-dashboard checkout lives (debug builds run `npm run dev` there). Override with ADHD_DASHBOARD_HOME.
 pub fn project_dir() -> PathBuf {
     std::env::var_os("ADHD_DASHBOARD_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".."))
 }
 
+fn home() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+}
+
 pub fn log_path() -> PathBuf {
-    let dir = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join("Library/Logs/ADHD Dashboard");
+    let dir = home().join("Library/Logs/ADHD Dashboard");
     let _ = fs::create_dir_all(&dir);
     dir.join("server.log")
 }
 
+/// The standalone app keeps its database (and optional .env with integration credentials) here.
+pub fn data_dir() -> PathBuf {
+    home().join("Library/Application Support/ADHD Dashboard")
+}
+
+/// First run of the standalone app on a machine that used the source checkout:
+/// bring the existing database and .env along so nothing is lost. Never overwrites.
+fn migrate_from_checkout(data: &PathBuf) {
+    let db = data.join("adhd-dashboard.db");
+    if db.exists() {
+        return;
+    }
+    let legacy = project_dir().join("data");
+    if legacy.join("adhd-dashboard.db").exists() {
+        for f in ["adhd-dashboard.db", "adhd-dashboard.db-wal", "adhd-dashboard.db-shm"] {
+            if legacy.join(f).exists() {
+                let _ = fs::copy(legacy.join(f), data.join(f));
+            }
+        }
+    }
+    let env = project_dir().join(".env");
+    if env.exists() && !data.join(".env").exists() {
+        let _ = fs::copy(env, data.join(".env"));
+    }
+}
+
 /// Spawn the server in its own session/process group so it can be stopped as a unit.
-/// Runs through an interactive login shell so it finds the same Node (nvm, Homebrew…) as your terminal.
+/// - Release builds run the Node runtime + server bundled inside the app (no checkout or Node install needed).
+/// - Debug builds run `npm run dev` in the checkout, through an interactive login shell so they use your Node.
 /// Returns the process-group id when we started it, or None when it was already running.
-pub fn ensure_running() -> Option<i32> {
+pub fn ensure_running(resources: Option<PathBuf>) -> Option<i32> {
     if is_up() {
         return None;
     }
-    let dir = project_dir();
-    let script = if cfg!(debug_assertions) {
-        "npm run dev"
-    } else if dir.join("dist/index.html").exists() {
-        "npm start"
-    } else {
-        "npm run build && npm start"
-    };
     let log = OpenOptions::new().create(true).append(true).open(log_path()).ok()?;
-    let child = Command::new("/bin/zsh")
-        .args(["-lic", &format!("exec {script}")])
-        .current_dir(&dir)
+    let bundled = resources.map(|r| r.join("server")).filter(|s| s.join("server.mjs").exists());
+
+    let mut cmd = match (cfg!(debug_assertions), bundled) {
+        (false, Some(server)) => {
+            let data = data_dir();
+            fs::create_dir_all(&data).ok()?;
+            migrate_from_checkout(&data);
+            let mut c = Command::new(server.join("node"));
+            c.arg(server.join("server.mjs"))
+                .current_dir(&data) // .env is read from here
+                .env("NODE_ENV", "production")
+                .env("PORT", "3000")
+                .env("DATABASE_PATH", data.join("adhd-dashboard.db"))
+                .env("DIST_DIR", server.join("dist"));
+            c
+        }
+        _ => {
+            let mut c = Command::new("/bin/zsh");
+            c.args(["-lic", "exec npm run dev"]).current_dir(project_dir());
+            c
+        }
+    };
+    let child = cmd
         .stdin(Stdio::null())
         .stdout(log.try_clone().ok()?)
         .stderr(log)

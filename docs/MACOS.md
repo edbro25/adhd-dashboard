@@ -8,33 +8,47 @@ It does not have its own copy of your data or logic. It talks to the local serve
      │ click
      ▼
  ┌ panel (360×520) ─────────────┐     loads http://127.0.0.1:3000/menubar
- │ today · goal ring · focus    │ ──► same React app, compact route
- │ one-tap project timers       │
+ │ away prompt · today · focus  │ ──► same React app, compact route
+ │ next event · project timers  │
  │ quick task · open dashboard  │
  └──────────────────────────────┘
  Rust side (src-tauri/):
-   server.rs   start the dashboard server if it isn't running; stop it on quit if we started it
-   poller.rs   poll /api/dashboard → tray title + native notifications for new nudges
-   main.rs     tray icon, right-click menu, panel window, single-instance, launch at login
+   server.rs   start the dashboard server if it isn't running (bundled Node in release builds);
+               stop it on quit, and a watcher stops it if the app is force-killed
+   poller.rs   poll /api/dashboard → tray title, native notifications, weekly summary
+   idle.rs     macOS input-idle time → "you were away, keep or discard?"
+   main.rs     tray icon, right-click menu, panel window, single instance, launch at login
 ```
 
 ## Requirements
 
-- macOS 12+
-- Node 18.18+ (20/22 recommended) and the repo's dependencies (`npm install`)
-- Rust (`brew install rustup && rustup default stable`). The npm scripts add Homebrew's rustup to `PATH` themselves.
+- **To use it:** macOS 12+ (Apple silicon). The app is self-contained, with Node.js and the server bundled inside (~95 MB).
+- **To build it:** Node 18.18+ (20/22 recommended), `npm install`, and Rust (`brew install rustup && rustup default stable`).
+  The npm scripts add Homebrew's rustup to `PATH` themselves.
 
-## Run it
+## Build and run
 
 ```bash
-npm run app:dev      # debug build; starts `npm run dev` for you if the server isn't already running
-npm run app:build    # release .app (and .dmg) in src-tauri/target/release/bundle/macos/
+npm run app:build    # → src-tauri/target/release/bundle/macos/ADHD Dashboard.app (+ .dmg)
+npm run app:dev      # debug build for development; runs `npm run dev` from your checkout
 ```
 
-Drag `ADHD Dashboard.app` into `/Applications` if you like.
-The release app starts the server with `npm start` (building `dist/` first if needed), in the repo folder it was built from.
-To use a different checkout, set `ADHD_DASHBOARD_HOME`.
-Server output goes to `~/Library/Logs/ADHD Dashboard/server.log`.
+Drag `ADHD Dashboard.app` into `/Applications`.
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Your data (standalone app) | `~/Library/Application Support/ADHD Dashboard/adhd-dashboard.db` |
+| Integration credentials (`GOOGLE_CLIENT_ID`, …) | `~/Library/Application Support/ADHD Dashboard/.env` |
+| Server log | `~/Library/Logs/ADHD Dashboard/server.log` |
+
+On first launch, if the app finds a database and `.env` in the checkout it was built from, it copies them over. It never overwrites.
+To have `npm run dev` use the same data, set `DATABASE_PATH` in the checkout's `.env` to the path above.
+
+How the bundle is made: `scripts/bundle-server.mjs` uses esbuild to bundle the server into one file.
+It copies that file, the built UI, the SQLite native addon and the Node runtime that ran the build into `build/standalone/`.
+Tauri ships that folder in `Contents/Resources/server/`.
 
 ## Using it
 
@@ -46,14 +60,35 @@ Server output goes to `~/Library/Logs/ADHD Dashboard/server.log`.
 | Full dashboard | **Open dashboard** in the panel, or right-click → Open Dashboard |
 | Launch at login | Right-click → Launch at Login |
 | Close the panel | Click elsewhere, or press Esc |
-| Quit | Right-click → Quit (this stops the server if the app started it) |
+| Quit | Right-click → Quit (this stops the server too) |
 
-Native notifications use the same nudges as the dashboard (quiet hours, per-type toggles). Turn them off in **Settings → macOS notifications**.
-The first one asks for macOS permission.
+### Away detection
 
-## Known limits (next milestones)
+If no keyboard, mouse or trackpad input arrives for a while (default 10 min, set under **Settings → Away from your Mac**) while a timer runs,
+you're asked when you come back: **"You were away 24 min. Keep or discard?"** The question appears as a notification,
+opens the panel, and also shows on the browser dashboard.
+- **Discard** removes exactly that span from your tracked time. A running timer keeps going from the moment you returned.
+- **Keep** counts it, which is right for thinking, reading or a meeting away from the keyboard.
+- Sleep counts as away too. Nothing is ever discarded without you choosing it.
+It reads the system's input-idle time; no accessibility or screen permission is needed.
 
-- **Not standalone yet.** The app runs the server from your checkout through your shell's Node.
-  Bundling Node and the server inside the .app (sidecar) is the next packaging step, for people who just want to download it.
-- **Unsigned.** On first open, right-click the app → Open. Signing and notarization come with public releases.
-- **Idle detection** ("you were away 25 min, keep or discard?") and the **weekly summary** notification are the next features.
+### Notifications
+
+Native notifications cover the dashboard's nudges (quiet hours and per-type toggles apply).
+A **weekly summary** arrives on the first morning of your week, after 9:00, with last week's hours, goal days,
+top and bottom project and the change from the week before. Preview it under **Settings → Notifications**.
+Turn all of them off with **Settings → macOS notifications**.
+
+## Signing and distribution
+
+Builds are **ad-hoc signed**. They run on the Mac that built them, and anyone else opening a downloaded copy has to right-click → **Open** the first time.
+To ship builds other people can open normally, sign with a Developer ID certificate and notarize. That needs an Apple Developer account ($99/year).
+
+```bash
+export APPLE_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)"
+export APPLE_ID="you@example.com" APPLE_PASSWORD="app-specific-password" APPLE_TEAM_ID="TEAMID"
+npm run app:build    # Tauri signs, submits for notarization and staples automatically
+```
+
+Not yet tested: notarization may need the bundled `node` binary (in `Contents/Resources/server/`) signed with your identity and the hardened runtime.
+If Apple rejects the submission, sign it before `tauri build`: `codesign --force --options runtime --sign "$APPLE_SIGNING_IDENTITY" build/standalone/node`.

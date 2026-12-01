@@ -2,6 +2,7 @@
 // A tray icon shows today's tracked time; clicking it opens a compact panel served by the local dashboard server.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod idle;
 mod poller;
 mod server;
 
@@ -22,6 +23,15 @@ pub struct AppState {
 }
 
 const PANEL: &str = "panel";
+
+/// Show the panel under the tray icon (used by idle detection on your return).
+pub fn show_panel(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(PANEL) else { return };
+    let _ = win.move_window(Position::TrayBottomCenter);
+    let _ = win.show();
+    let _ = win.set_focus();
+    let _ = win.eval("window.dispatchEvent(new Event('panel-shown'))");
+}
 
 fn toggle_panel(app: &AppHandle) {
     let Some(win) = app.get_webview_window(PANEL) else { return };
@@ -87,8 +97,9 @@ fn main() {
 
             // Make sure the shared dashboard server is running.
             let handle = app.handle().clone();
+            let resources = app.path().resource_dir().ok();
             std::thread::spawn(move || {
-                let pgid = server::ensure_running();
+                let pgid = server::ensure_running(resources);
                 *handle.state::<AppState>().server_pgid.lock().unwrap() = pgid;
             });
 
@@ -151,6 +162,8 @@ fn main() {
 
             let h = app.handle().clone();
             std::thread::spawn(move || poller::run(h, poke_rx));
+            let h = app.handle().clone();
+            std::thread::spawn(move || idle::run(h));
             Ok(())
         })
         .build(tauri::generate_context!())

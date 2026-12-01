@@ -18,8 +18,9 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "app:dev": "PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri dev",
-    "app:build": "npm run build && PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri build",
-    "tauri": "PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri"
+    "app:build": "npm run build && npm run bundle:server && PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri build",
+    "tauri": "PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri",
+    "bundle:server": "node scripts/bundle-server.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

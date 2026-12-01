@@ -80,4 +80,12 @@ export const migrations: { version: number; sql: string }[] = [
       CREATE INDEX idx_cal_project ON calendar_events(project_id, start_at);
     `,
   },
+  {
+    version: 3,
+    sql: `
+      -- A pending "you were away" period reported by the menu bar app, waiting for keep/discard.
+      ALTER TABLE timer_state ADD COLUMN away_from INTEGER;
+      ALTER TABLE timer_state ADD COLUMN away_to INTEGER;
+    `,
+  },
 ];

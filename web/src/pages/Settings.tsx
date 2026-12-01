@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import type { Settings } from "@shared/types";
 import { api, useApiMutation, useSettings } from "../lib/api";
@@ -32,6 +32,15 @@ export default function SettingsPage() {
           <span className="text-sm text-muted">minutes ({(Number(goal) / 60 || 0).toFixed(1)} h)</span>
           <Button variant="primary" size="sm" className="ml-auto" disabled={Number(goal) === s.dailyGoalMinutes} onClick={() => save.mutate({ dailyGoalMinutes: Number(goal) })}>Save</Button>
         </div>
+      </Section>
+
+      <Section title="Away from your Mac" desc="Needs the menu bar app. When you step away while a timer runs, it asks on your return whether to keep or discard that time.">
+        <Row label="Ask after this much inactivity">
+          <select value={s.idleDetectMinutes} onChange={(e) => save.mutate({ idleDetectMinutes: Number(e.target.value) })}
+            className="h-8 rounded-lg border border-line bg-bg px-2 text-sm" aria-label="Idle detection threshold">
+            {[0, 5, 10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m === 0 ? "Off" : `${m} minutes`}</option>)}
+          </select>
+        </Row>
       </Section>
 
       <Section title="Appearance">
@@ -68,11 +77,13 @@ export default function SettingsPage() {
           <Row label="Daily goal reached"><Toggle label="Goal reached" checked={n.types.goalReached} onChange={(v) => setType("goalReached", v)} /></Row>
           <Row label="No progress for a while"><Toggle label="Idle" checked={n.types.idle} onChange={(v) => setType("idle", v)} /></Row>
           <Row label="Meeting starting in 15 minutes"><Toggle label="Meetings" checked={n.types.meeting} onChange={(v) => setType("meeting", v)} /></Row>
+          <Row label="Weekly summary (first morning of the week)" hint={<WeeklyPreview />}><Toggle label="Weekly summary" checked={n.types.weeklySummary} onChange={(v) => setType("weeklySummary", v)} /></Row>
           <Row label="Projects piling up open tasks"><Toggle label="Open tasks" checked={n.types.openTasks} onChange={(v) => setType("openTasks", v)} /></Row>
         </div>
       </Section>
 
-      <Section title="Your data" desc="Everything is stored in data/adhd-dashboard.db on this computer. Nothing is uploaded.">
+      <Section title="Your data" desc="Everything stays in one file on this computer. Nothing is uploaded.">
+        <DataPath />
         <div className="flex flex-wrap gap-2">
           <a href="/api/data/export"><Button size="sm"><Download size={13} /> Export JSON</Button></a>
           <Button size="sm" onClick={() => confirm("Remove all sample time entries and sample tasks? Your own tracked time and projects stay.") && removeSample.mutate(undefined)}>Remove sample data</Button>
@@ -95,7 +106,23 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
     </Card>
   );
 }
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function DataPath() {
+  const { data } = useQuery({ queryKey: ["data-info"], queryFn: () => api<{ path: string }>("/data/info") });
+  return data ? <p className="break-all rounded-lg bg-raised/60 px-3 py-2 font-mono text-xs text-muted">{data.path}</p> : null;
+}
+
+function WeeklyPreview() {
+  const [text, setText] = useState<string | null>(null);
+  return text ? (
+    <span className="mt-1 block max-w-md text-xs text-muted">{text}</span>
+  ) : (
+    <button className="text-xs text-accent hover:underline" onClick={() => api<{ title: string; body: string }>("/summary/weekly").then((w) => setText(`${w.title}. ${w.body}`))}>
+      Preview
+    </button>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <span className="text-sm">{label}{hint && <span className="ml-2 text-xs text-faint">{hint}</span>}</span>

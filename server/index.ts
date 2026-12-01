@@ -32,7 +32,7 @@ app.disable("x-powered-by");
 app.use("/api", apiRouter(db));
 
 if (prod) {
-  const dist = path.resolve("dist");
+  const dist = path.resolve(process.env.DIST_DIR ?? "dist"); // the Mac app points this at its bundled UI
   app.use(express.static(dist));
   app.get("*", (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }

@@ -5,7 +5,9 @@ import { migrations } from "./migrations";
 
 export type DB = Database.Database;
 
-export function openDb(file = process.env.DATABASE_PATH ?? path.resolve("data/adhd-dashboard.db")): DB {
+export const defaultDbPath = () => path.resolve(process.env.DATABASE_PATH ?? "data/adhd-dashboard.db");
+
+export function openDb(file = defaultDbPath()): DB {
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file);
   db.pragma("journal_mode = WAL");

@@ -2,6 +2,7 @@ import type { DB } from "./db";
 import { getSettings, getTimer, listProjects, toTask } from "./repo";
 import { dayKey, effectiveEnd, HOUR, MIN, overlap, startOfDay, startOfMonth, startOfWeek, addDays } from "./time";
 import { upcomingEvents } from "./calendar";
+import { getAway } from "./away";
 import type { CalendarEvent, DashboardData, FocusSuggestion, Insight, Project, ProjectToday, Settings } from "../shared/types";
 
 /** Each project's share of the combined goal: its own target, or an even split. */
@@ -50,7 +51,7 @@ export function computeScore(todayMs: number, goalMinutes: number, touched: numb
   return { score: Math.round(goal * 75 + coverage * 25), goal: Math.round(goal * 100), coverage: Math.round(coverage * 100) };
 }
 
-function inQuietHours(settings: Settings, now: number): boolean {
+export function inQuietHours(settings: Settings, now: number): boolean {
   const toMin = (s: string) => {
     const [h, m] = s.split(":").map(Number);
     return h * 60 + m;
@@ -201,6 +202,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
       ? buildInsights(settings, rows, todayMs, lastActivityAt, timer.status === "running", streakDays, now, upcoming)
       : [],
     upcoming,
+    away: getAway(db, now),
   };
 }
 

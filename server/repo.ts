@@ -52,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyGoalMinutes: 180,
   theme: "dark",
   weekStartsOn: 1,
+  idleDetectMinutes: 10,
   notifications: {
     enabled: true,
     browser: false,
@@ -60,13 +61,14 @@ export const DEFAULT_SETTINGS: Settings = {
     nearGoalMinutes: 30,
     quietHoursStart: "21:00",
     quietHoursEnd: "08:00",
-    types: { neglectedProject: true, nearGoal: true, goalReached: true, idle: true, openTasks: true, meeting: true },
+    types: { neglectedProject: true, nearGoal: true, goalReached: true, idle: true, openTasks: true, meeting: true, weeklySummary: true },
   },
 };
 
 export function getSettings(db: DB): Settings {
   const rows = db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[];
-  const stored = Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)]));
+  // Only user-facing keys; the table also holds internal bookkeeping (e.g. last weekly summary sent).
+  const stored = Object.fromEntries(rows.filter((r) => r.key in DEFAULT_SETTINGS).map((r) => [r.key, JSON.parse(r.value)]));
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
@@ -79,10 +81,12 @@ export function getSettings(db: DB): Settings {
 }
 
 export function updateSettings(db: DB, patch: Partial<Settings>): Settings {
-  const allowed: (keyof Settings)[] = ["dailyGoalMinutes", "theme", "weekStartsOn", "notifications"];
+  const allowed: (keyof Settings)[] = ["dailyGoalMinutes", "theme", "weekStartsOn", "idleDetectMinutes", "notifications"];
   const merged = { ...getSettings(db), ...patch };
   if (patch.notifications) merged.notifications = { ...getSettings(db).notifications, ...patch.notifications };
   if (!(merged.dailyGoalMinutes >= 0 && merged.dailyGoalMinutes <= 24 * 60)) throw new HttpError(400, "dailyGoalMinutes must be 0–1440");
+  if (!(Number.isInteger(merged.idleDetectMinutes) && merged.idleDetectMinutes >= 0 && merged.idleDetectMinutes <= 240))
+    throw new HttpError(400, "idleDetectMinutes must be a whole number from 0 to 240");
   const up = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
   db.transaction(() => {
     for (const k of allowed) if (k in patch) up.run(k, JSON.stringify(merged[k]));
@@ -243,4 +247,13 @@ export function deleteEntry(db: DB, id: number) {
 
 export function getTimer(db: DB): TimerState {
   return toTimer(db.prepare("SELECT * FROM timer_state WHERE id = 1").get() as Row);
+}
+
+// ---------- internal key/value bookkeeping (not user settings) ----------
+export function getMeta(db: DB, key: string): string | null {
+  const r = db.prepare("SELECT value FROM settings WHERE key = ?").get(`meta:${key}`) as { value: string } | undefined;
+  return r ? JSON.parse(r.value) : null;
+}
+export function setMeta(db: DB, key: string, value: string) {
+  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(`meta:${key}`, JSON.stringify(value));
 }

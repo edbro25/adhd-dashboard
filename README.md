@@ -40,10 +40,11 @@ npm start          # serves the dashboard and API together on http://localhost:3
 ### Menu bar app (macOS)
 
 A menu bar icon shows today's total. Click it for a compact panel with one-tap timers and quick task entry.
-It needs Rust (`brew install rustup && rustup default stable`). Then run:
+It warns you when you step away mid-timer and sends a weekly summary. The built app is self-contained, with Node and the server inside.
+Building it needs Rust (`brew install rustup && rustup default stable`):
 
 ```bash
-npm run app:dev      # or: npm run app:build → src-tauri/target/release/bundle/macos/ADHD Dashboard.app
+npm run app:build    # → src-tauri/target/release/bundle/macos/ADHD Dashboard.app
 ```
 
 See [docs/MACOS.md](docs/MACOS.md).
@@ -69,13 +70,13 @@ Your goal, theme, notifications and projects are configured in the app.
 
 - [Architecture](docs/ARCHITECTURE.md): stack, data model, local-first design, how Today's Focus and the score work
 - [macOS menu bar app](docs/MACOS.md)
-- [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar (in progress) → integrations → AI assistant
+- [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar → integrations → AI assistant
 - [Writing an integration](docs/INTEGRATIONS.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Privacy
 
-Your productivity data is yours. It lives in `data/adhd-dashboard.db`, which is git-ignored, and the server only listens on localhost.
+Your productivity data is yours. It lives in one SQLite file: `data/adhd-dashboard.db` when you run from source (git-ignored), or `~/Library/Application Support/ADHD Dashboard/` for the Mac app. The server only listens on localhost.
 Integrations are opt-in and read-only by default. They will never send, archive or delete anything without your explicit approval.
 
 ## License

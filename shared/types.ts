@@ -49,6 +49,7 @@ export interface Settings {
   dailyGoalMinutes: number;
   theme: "dark" | "light" | "system";
   weekStartsOn: 0 | 1; // 0 Sunday, 1 Monday
+  idleDetectMinutes: number; // menu bar app asks keep/discard after this much inactivity while tracking; 0 = off
   notifications: {
     enabled: boolean;
     browser: boolean; // use the browser Notification API when allowed
@@ -57,7 +58,7 @@ export interface Settings {
     nearGoalMinutes: number; // "you're N minutes from your goal"
     quietHoursStart: string; // "21:00"
     quietHoursEnd: string; // "08:00"
-    types: { neglectedProject: boolean; nearGoal: boolean; goalReached: boolean; idle: boolean; openTasks: boolean; meeting: boolean };
+    types: { neglectedProject: boolean; nearGoal: boolean; goalReached: boolean; idle: boolean; openTasks: boolean; meeting: boolean; weeklySummary: boolean };
   };
 }
 
@@ -101,6 +102,14 @@ export interface DashboardData {
   recentlyCompleted: (Task & { projectName: string; color: string })[];
   insights: Insight[];
   upcoming: CalendarEvent[]; // ongoing + next events through tomorrow (empty when no calendar is connected)
+  away: AwayPeriod | null; // pending idle period to keep or discard
+}
+
+export interface AwayPeriod {
+  from: number;
+  to: number;
+  trackedMs: number; // tracked time inside the period, i.e. what "discard" would remove
+  projectId: number | null; // project that was being tracked
 }
 
 export interface CalendarEvent {

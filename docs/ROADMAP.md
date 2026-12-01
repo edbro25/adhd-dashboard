@@ -14,13 +14,14 @@ Everything that connects to an outside service (integrations, then the AI assist
 - In-app nudges and optional browser notifications, with quiet hours
 - SQLite persistence, JSON export, removable sample data
 
-## Phase 2: macOS app (in progress, see [MACOS.md](MACOS.md))
+## Phase 2: macOS app ✅ (see [MACOS.md](MACOS.md))
 - ✅ Tauri menu bar app sharing the same server and database as the browser
 - ✅ Tray title with today's total and timer state; compact panel with goal progress, Today's Focus, one-tap timers, quick task, "Open dashboard"
 - ✅ Native macOS notifications for nudges, launch at login, single instance
-- ⏳ Idle detection ("you've been away 20 min, keep or discard?")
-- ⏳ Weekly summary notification
-- ⏳ Standalone .app (bundled Node sidecar), signing and notarization
+- ✅ Away detection ("you were away 24 min, keep or discard?"), including sleep
+- ✅ Weekly summary notification
+- ✅ Standalone .app (bundled Node + server, data in Application Support)
+- Developer ID signing and notarization: documented; needs an Apple Developer account when it's time to distribute
 
 ## Phase 3: Integrations
 1. Google Calendar: ✅ built (upcoming meetings, meeting nudges, auto + manual project links, planned vs. tracked per day, [guide](GOOGLE_CALENDAR.md)).
