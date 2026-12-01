@@ -8,6 +8,7 @@ import { getAnalytics } from "./analytics";
 import { integrationRouter } from "./integrations/routes";
 import type { RegistryOptions } from "./integrations/registry";
 import { linkEvent, listEvents } from "./calendar";
+import { updateThread } from "./email";
 import { reportAway, resolveAway } from "./away";
 import { claimWeeklySummary, weeklySummary } from "./summary";
 import { startOfWeek, addDays } from "./time";
@@ -120,6 +121,14 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
     const to = String(req.query.to ?? from);
     if (!DAY_RE.test(from) || !DAY_RE.test(to) || from > to) throw new HttpError(400, "from/to must be YYYY-MM-DD and from ≤ to");
     res.json(listEvents(db, from, to));
+  });
+  // email threads: link to a project and/or mark done (hidden until a newer message arrives)
+  r.patch("/email/threads/:threadId", (req, res) => {
+    const { projectId, done } = req.body ?? {};
+    if (projectId !== undefined && projectId !== null && !(Number.isInteger(projectId) && projectId > 0)) throw new HttpError(400, "projectId must be a project id or null");
+    if (done !== undefined && typeof done !== "boolean") throw new HttpError(400, "done must be true or false");
+    updateThread(db, req.params.threadId, { projectId, done });
+    res.json(dash());
   });
   r.patch("/calendar/events/:eventId", (req, res) => {
     const pid = req.body?.projectId;

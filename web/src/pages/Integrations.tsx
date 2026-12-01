@@ -117,7 +117,7 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
         <>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
             <span><span className="text-faint">Last sync</span> {i.lastSyncAt ? fmtRelative(i.lastSyncAt) : "never"}</span>
-            <span className="text-faint">Syncs every 10 min · 30 days back, 30 ahead</span>
+            <span className="text-faint">Syncs every 10 min · {i.category === "email" ? "last 14 days" : "30 days back, 30 ahead"}</span>
           </div>
           {i.lastError && <p className="flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500"><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {i.lastError}</p>}
 
@@ -138,6 +138,7 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
                   </div>
                 </div>
                 {a.error && <p className="mt-2 flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {a.error}</p>}
+                {a.threads !== undefined && <p className="mt-1 pl-4 text-xs text-faint">{a.threads} thread{a.threads === 1 ? "" : "s"} from the last 14 days</p>}
                 {a.calendars && a.calendars.length > 0 && (
                   <div className="mt-2 grid gap-1 sm:grid-cols-2">
                     {a.calendars.map((c) => (
@@ -160,7 +161,9 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
           </div>
 
           <p className="text-xs text-faint">
-            Events link to a project automatically when the title contains the project's name (e.g. "SPAT review" → SPAT). Change any link on the Calendar page.
+            {i.category === "email"
+              ? <>Emails link to a project when the subject or sender mentions it (e.g. "Walmart pricing" → Walmart). Change any link from the dashboard's Inbox card. Only metadata and Gmail's short preview are stored; never message bodies. </>
+              : <>Events link to a project automatically when the title contains the project's name (e.g. "SPAT review" → SPAT). Change any link on the Calendar page. </>}
             Each extra account must be listed as a test user in your Google Cloud project.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -173,6 +176,12 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
       ) : (
         <>
           <Scopes i={i} />
+          {i.category === "email" && (
+            <p className="rounded-lg bg-raised/70 px-3 py-2 text-xs text-muted">
+              First, enable the <a className="text-accent hover:underline" href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noreferrer">Gmail API</a> in
+              the same Google Cloud project you used for Calendar. Every address you connect must be listed as a test user there.
+            </p>
+          )}
           <div><Button variant="primary" onClick={() => connect()} disabled={act.isPending}>{act.isPending ? <Loader2 size={14} className="animate-spin" /> : null} Connect {i.name}</Button></div>
         </>
       )}

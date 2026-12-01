@@ -1,4 +1,4 @@
-import { Pause, Play, Square, Sparkles, Pencil, GitCommitHorizontal, GitPullRequest, CircleDot } from "lucide-react";
+import { Pause, Play, Square, Sparkles, Pencil, GitCommitHorizontal, GitPullRequest, CircleDot, Mail } from "lucide-react";
 import type { ProjectToday, TimerState } from "@shared/types";
 import { Button, Card, Progress, cn } from "./ui";
 import { fmtDuration, fmtHours, fmtRelative, pct } from "../lib/format";
@@ -50,6 +50,12 @@ export function ProjectCard({
       </div>
       <Progress value={progress} color={p.color} />
 
+      {row.emailsWaiting > 0 && (
+        <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-raised/60 px-2.5 py-1.5 text-[11px] text-muted"
+          title="Emails linked to this project where someone is waiting on your reply. See the Inbox card.">
+          <Mail size={12} /> <span className="tabular">{row.emailsWaiting}</span> email{row.emailsWaiting === 1 ? "" : "s"} waiting on you
+        </p>
+      )}
       {row.dev && (
         <a href={row.dev.latest?.url ?? undefined} target="_blank" rel="noreferrer"
           title={[

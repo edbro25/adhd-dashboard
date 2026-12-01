@@ -9,6 +9,7 @@ import { Button, Card, Dot, Empty, Input, Ring, SectionTitle, cn } from "../comp
 import { ProjectCard } from "../components/ProjectCard";
 import { ProjectDialog } from "../components/ProjectDialog";
 import { AwayPrompt } from "../components/AwayPrompt";
+import { InboxCard } from "../components/InboxCard";
 
 export function shareFor(p: Project, goal: number, active: number) {
   return p.dailyGoalMinutes > 0 ? p.dailyGoalMinutes : active ? Math.round(goal / active) : 0;
@@ -60,6 +61,7 @@ export default function Dashboard() {
         <Insights live={live} />
         <RecentTasks live={live} />
         <Upcoming live={live} />
+        {live.email.connected && <InboxCard data={live} projects={live.projects.map((r) => r.project)} now={live.liveNow} />}
         {live.devActivity.length > 0 && <DevFeed live={live} />}
       </div>
 

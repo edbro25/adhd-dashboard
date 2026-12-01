@@ -23,11 +23,11 @@ Everything that connects to an outside service (integrations, then the AI assist
 - ✅ Standalone .app (bundled Node + server, data in Application Support)
 - Developer ID signing and notarization: documented; needs an Apple Developer account when it's time to distribute
 
-## Phase 3: Integrations
+## Phase 3: Integrations ✅ (built; connect each in the app)
 1. Google Calendar: ✅ built (upcoming meetings, meeting nudges, auto + manual project links, planned vs. tracked per day, [guide](GOOGLE_CALENDAR.md)).
    Still needs connecting to a real account and verifying.
 2. ✅ GitHub: read-only fine-grained tokens, multiple accounts, repos auto/manually linked to projects, commits/PRs/issues on cards and in a feed ([guide](GITHUB.md))
-3. Gmail: project-related threads and follow-ups (read-only)
+3. ✅ Gmail: read-only metadata, multiple accounts, "waiting on you" and "follow up" lists, project links, Done ([guide](GMAIL.md))
 
 ## Phase 4: AI productivity assistant (last)
 - Morning briefing ("Here's your plan for today…") built from tasks, tracked history, calendar and integration activity

@@ -122,4 +122,34 @@ export const migrations: { version: number; sql: string }[] = [
       CREATE INDEX idx_gh_activity_at ON github_activity(at);
     `,
   },
+  {
+    version: 5,
+    sql: `
+      -- Gmail threads from the last 14 days: metadata + Gmail's short snippet only, never message bodies.
+      CREATE TABLE email_threads (
+        id TEXT PRIMARY KEY,                 -- "<accountId>|<gmailThreadId>"
+        account_id TEXT NOT NULL,
+        thread_id TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        snippet TEXT,
+        last_at INTEGER NOT NULL,
+        last_from TEXT,                      -- display name (or address) of the last sender
+        last_is_mine INTEGER NOT NULL DEFAULT 0,
+        message_count INTEGER NOT NULL DEFAULT 1,
+        unread INTEGER NOT NULL DEFAULT 0,
+        important INTEGER NOT NULL DEFAULT 0,
+        starred INTEGER NOT NULL DEFAULT 0,
+        in_inbox INTEGER NOT NULL DEFAULT 0,
+        automated INTEGER NOT NULL DEFAULT 0, -- no-reply / notification senders
+        has_others INTEGER NOT NULL DEFAULT 1,-- someone other than me is on the thread
+        history_id TEXT,
+        project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+        project_source TEXT,                 -- 'auto' | 'manual'
+        dismissed_at INTEGER,                -- "Done": hidden until a newer message arrives
+        synced_at INTEGER NOT NULL
+      );
+      CREATE INDEX idx_email_last ON email_threads(last_at);
+      CREATE INDEX idx_email_project ON email_threads(project_id);
+    `,
+  },
 ];

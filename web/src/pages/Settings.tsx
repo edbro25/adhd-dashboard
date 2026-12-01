@@ -76,6 +76,7 @@ export default function SettingsPage() {
           <Row label="Close to daily goal"><Toggle label="Near goal" checked={n.types.nearGoal} onChange={(v) => setType("nearGoal", v)} /></Row>
           <Row label="Daily goal reached"><Toggle label="Goal reached" checked={n.types.goalReached} onChange={(v) => setType("goalReached", v)} /></Row>
           <Row label="No progress for a while"><Toggle label="Idle" checked={n.types.idle} onChange={(v) => setType("idle", v)} /></Row>
+          <Row label="Project emails waiting on you"><Toggle label="Email" checked={n.types.email} onChange={(v) => setType("email", v)} /></Row>
           <Row label="Meeting starting in 15 minutes"><Toggle label="Meetings" checked={n.types.meeting} onChange={(v) => setType("meeting", v)} /></Row>
           <Row label="Weekly summary (first morning of the week)" hint={<WeeklyPreview />}><Toggle label="Weekly summary" checked={n.types.weeklySummary} onChange={(v) => setType("weeklySummary", v)} /></Row>
           <Row label="Projects piling up open tasks"><Toggle label="Open tasks" checked={n.types.openTasks} onChange={(v) => setType("openTasks", v)} /></Row>

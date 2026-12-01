@@ -4,6 +4,7 @@ import { dayKey, effectiveEnd, HOUR, MIN, overlap, startOfDay, startOfMonth, sta
 import { upcomingEvents } from "./calendar";
 import { getAway } from "./away";
 import { devSummaries, recentActivity } from "./github";
+import { followUps, hasEmail, waitingByProject, waitingOnYou } from "./email";
 import type { CalendarEvent, DashboardData, FocusSuggestion, Insight, Project, ProjectToday, Settings } from "../shared/types";
 
 /** Each project's share of the combined goal: its own target, or an even split. */
@@ -98,6 +99,12 @@ export function buildInsights(
     if (busiest && busiest.openTaskCount >= 4)
       out.push({ id: `tasks-${busiest.project.id}`, kind: "openTasks", level: "info", projectId: busiest.project.id, message: `${busiest.project.name} has ${busiest.openTaskCount} open tasks.` });
   }
+  if (n.types.email)
+    for (const r of rows.filter((r) => r.emailsWaiting > 0).sort((a, b) => b.emailsWaiting - a.emailsWaiting).slice(0, 2))
+      out.push({
+        id: `email-${r.project.id}-${r.emailsWaiting}`, kind: "email", level: "nudge", projectId: r.project.id,
+        message: `${r.project.name}: ${r.emailsWaiting} email${r.emailsWaiting === 1 ? "" : "s"} waiting on you.`,
+      });
   if (n.types.meeting) {
     // A timed event starting in the next 15 minutes.
     const soon = upcoming.find((e) => !e.allDay && e.startAt > now && e.startAt - now <= 15 * MIN);
@@ -157,6 +164,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
   );
 
   const dev = devSummaries(db, now);
+  const mail = waitingByProject(db);
   const rows: ProjectToday[] = projects.map((p) => {
     const a = agg.get(p.id) ?? { today: 0, week: 0, month: 0 };
     const l = life.get(p.id);
@@ -171,6 +179,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
       currentTask: currentTasks.get(p.id) ?? null,
       openTaskCount: openCount.get(p.id) ?? 0,
       dev: dev.get(p.id) ?? null,
+      emailsWaiting: mail.get(p.id) ?? 0,
     };
   });
 
@@ -207,6 +216,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
     upcoming,
     away: getAway(db, now),
     devActivity: recentActivity(db),
+    email: { connected: hasEmail(db), waiting: waitingOnYou(db), followUps: followUps(db, now) },
   };
 }
 

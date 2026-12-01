@@ -61,7 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
     nearGoalMinutes: 30,
     quietHoursStart: "21:00",
     quietHoursEnd: "08:00",
-    types: { neglectedProject: true, nearGoal: true, goalReached: true, idle: true, openTasks: true, meeting: true, weeklySummary: true },
+    types: { neglectedProject: true, nearGoal: true, goalReached: true, idle: true, openTasks: true, meeting: true, weeklySummary: true, email: true },
   },
 };
 

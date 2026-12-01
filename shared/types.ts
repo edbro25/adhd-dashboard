@@ -58,7 +58,7 @@ export interface Settings {
     nearGoalMinutes: number; // "you're N minutes from your goal"
     quietHoursStart: string; // "21:00"
     quietHoursEnd: string; // "08:00"
-    types: { neglectedProject: boolean; nearGoal: boolean; goalReached: boolean; idle: boolean; openTasks: boolean; meeting: boolean; weeklySummary: boolean };
+    types: { neglectedProject: boolean; nearGoal: boolean; goalReached: boolean; idle: boolean; openTasks: boolean; meeting: boolean; weeklySummary: boolean; email: boolean };
   };
 }
 
@@ -72,6 +72,24 @@ export interface ProjectToday {
   currentTask: Task | null;
   openTaskCount: number;
   dev: DevSummary | null; // GitHub activity for this project's linked repos (null when none are linked)
+  emailsWaiting: number; // Gmail threads linked to this project that are waiting on you
+}
+
+export interface EmailThread {
+  id: string;
+  account: string; // the connected address this thread belongs to
+  subject: string;
+  snippet: string | null;
+  lastAt: number;
+  lastFrom: string | null;
+  lastIsMine: boolean;
+  messageCount: number;
+  unread: boolean;
+  important: boolean;
+  starred: boolean;
+  projectId: number | null;
+  projectSource: "auto" | "manual" | null;
+  url: string; // opens the thread in Gmail, in the right account
 }
 
 export interface DevSummary {
@@ -114,7 +132,7 @@ export interface FocusSuggestion {
 
 export interface Insight {
   id: string;
-  kind: "neglectedProject" | "nearGoal" | "goalReached" | "idle" | "openTasks" | "streak" | "meeting" | "info";
+  kind: "neglectedProject" | "nearGoal" | "goalReached" | "idle" | "openTasks" | "streak" | "meeting" | "email" | "info";
   level: "info" | "nudge" | "celebrate";
   message: string;
   projectId?: number;
@@ -136,6 +154,7 @@ export interface DashboardData {
   insights: Insight[];
   upcoming: CalendarEvent[]; // ongoing + next events through tomorrow (empty when no calendar is connected)
   devActivity: DevActivity[]; // recent GitHub activity across linked repos (empty when not connected)
+  email: { connected: boolean; waiting: EmailThread[]; followUps: EmailThread[] };
   away: AwayPeriod | null; // pending idle period to keep or discard
 }
 
@@ -181,6 +200,7 @@ export interface IntegrationAccount {
   email: string; // display name: email for Google, @login for GitHub
   error: string | null; // e.g. "access expired": this account needs reconnecting
   repos?: GithubRepoLink[]; // GitHub: repositories this account can see
+  threads?: number; // Gmail: threads synced from the last 14 days
   calendars?: { id: string; name: string; color: string | null; selected: boolean; duplicateOf?: string }[];
 }
 
