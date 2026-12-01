@@ -193,6 +193,7 @@ export interface IntegrationInfo {
   lastError: string | null;
   account: string | null; // first connected account's email (summary)
   accounts?: IntegrationAccount[]; // every connected account (multi-account integrations)
+  ai?: { sources: AiSources; keySource: "saved" | "env" | null; spendThisMonthUsd: number }; // AI assistant only
 }
 
 export interface IntegrationAccount {
@@ -230,4 +231,46 @@ export interface AnalyticsData {
     avgDailyMs: number; // over all days in range
     longestSessionMs: number;
   };
+}
+
+// ---------- AI assistant ----------
+export interface AiSources {
+  tasks: boolean; // task titles
+  calendar: boolean; // event titles
+  email: boolean; // email subjects + sender names (never bodies)
+  github: boolean; // commit / PR / issue titles
+}
+
+export interface BriefingBlock {
+  projectId: number;
+  project: string;
+  minutes: number;
+  firstStep: string;
+  why: string;
+  startAfter: string | null; // "HH:MM" local, when it should wait for something (e.g. after a meeting)
+}
+
+export interface Briefing {
+  greeting: string;
+  summary: string;
+  blocks: BriefingBlock[];
+  headsUp: string[];
+}
+
+export interface ProjectCheckIn {
+  status: string;
+  nextAction: string;
+  blockers: string[];
+  suggestedMinutes: number;
+}
+
+export interface AiRun<T> {
+  id: number;
+  day: string;
+  content: T;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  createdAt: number;
 }

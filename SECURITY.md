@@ -17,6 +17,12 @@
 - Integrations request the **minimum scopes** they need and are read-only by default.
   Any write action (sending email, creating events, running an AI agent action) requires an explicit, per-action user approval.
 
+## AI assistant
+
+The AI assistant is the only feature that sends dashboard data off your machine, to Anthropic's API under your own key.
+It is off without a key, sends only when you click, sends only the sources you allow (see the preview in Integrations),
+never sends email bodies, and has no tools: it can't change anything. See [docs/AI.md](docs/AI.md).
+
 ## Reporting a vulnerability
 
 Please open a private security advisory on GitHub ("Security" → "Report a vulnerability") rather than a public issue.

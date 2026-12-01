@@ -6,6 +6,7 @@ import { pauseTimer, resumeTimer, startTimer, stopTimer } from "./timer";
 import { getDashboard } from "./dashboard";
 import { getAnalytics } from "./analytics";
 import { integrationRouter } from "./integrations/routes";
+import { aiRouter } from "./ai/routes";
 import type { RegistryOptions } from "./integrations/registry";
 import { linkEvent, listEvents } from "./calendar";
 import { updateThread } from "./email";
@@ -114,6 +115,7 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}) {
 
   // integrations (Google Calendar live; others are descriptors)
   r.use("/integrations", integrationRouter(db, integrationOptions));
+  r.use("/ai", aiRouter(db, integrationOptions));
 
   // calendar events synced from integrations: /calendar/events?from=YYYY-MM-DD&to=YYYY-MM-DD
   r.get("/calendar/events", (req, res) => {

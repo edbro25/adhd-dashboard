@@ -5,9 +5,9 @@ import { fmtDuration, fmtHours, fmtRelative, pct } from "../lib/format";
 import { useTimer } from "../lib/api";
 
 export function ProjectCard({
-  row, shareMinutes, timer, sessionMs, isFocus, onEdit, now, index = 0,
+  row, shareMinutes, timer, sessionMs, isFocus, onEdit, onCheckIn, now, index = 0,
 }: {
-  row: ProjectToday; shareMinutes: number; timer: TimerState; sessionMs: number; isFocus: boolean; onEdit: () => void; now: number; index?: number;
+  row: ProjectToday; shareMinutes: number; timer: TimerState; sessionMs: number; isFocus: boolean; onEdit: () => void; onCheckIn?: () => void; now: number; index?: number;
 }) {
   const t = useTimer();
   const { project: p } = row;
@@ -37,9 +37,16 @@ export function ProjectCard({
             {row.currentTask ? row.currentTask.title : <span className="text-faint">No current task</span>}
           </p>
         </div>
-        <Button variant="ghost" size="icon" className="-mr-1.5 -mt-1 h-7 w-7 opacity-0 group-hover:opacity-100 focus:opacity-100" onClick={onEdit} aria-label={`Edit ${p.name}`}>
-          <Pencil size={13} />
-        </Button>
+        <div className="-mr-1.5 -mt-1 flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          {onCheckIn && (
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onCheckIn} aria-label={`AI check-in for ${p.name}`} title="AI check-in: where it stands, what's next">
+              <Sparkles size={13} />
+            </Button>
+          )}
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEdit} aria-label={`Edit ${p.name}`}>
+            <Pencil size={13} />
+          </Button>
+        </div>
       </div>
 
       <div className="mb-2 flex items-baseline justify-between">

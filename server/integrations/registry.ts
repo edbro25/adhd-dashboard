@@ -3,27 +3,15 @@ import type { IntegrationInfo } from "../../shared/types";
 import { googleCalendar } from "./googleCalendar";
 import { github } from "./github";
 import { gmail } from "./gmail";
+import { claude } from "./claude";
 import type { Fetch, Integration, IntegrationContext, IntegrationStatus } from "./types";
 
-// Plugins that aren't built yet are descriptors with "coming soon" behaviour,
-// so the UI and the permission model can be reviewed before the code exists.
-const notYet = async (): Promise<never> => {
-  throw new Error("This integration ships in a later phase.");
-};
-const stub = (i: Omit<Integration, "connect" | "disconnect" | "sync" | "available">): Integration => ({
-  ...i, available: false, connect: notYet, disconnect: notYet, sync: notYet,
-});
-
+// Every integration is optional; the core never imports a specific plugin, only this list.
 export const integrations: Integration[] = [
   googleCalendar,
   github,
   gmail,
-  stub({
-    id: "claude", name: "Claude (AI assistant)", category: "ai", phase: 4,
-    description: "Morning briefings, project summaries and next-action suggestions. Actions always need your approval.",
-    scopes: [{ id: "summaries", description: "Send project names, tasks and tracked totals to the AI provider" }],
-    requiredEnv: ["ANTHROPIC_API_KEY"],
-  }),
+  claude,
 ];
 
 export function getIntegration(id: string): Integration | undefined {
@@ -126,6 +114,7 @@ export function listIntegrations(db: DB, opts: RegistryOptions = {}): Integratio
       lastError: rows.get(i.id)?.last_error ?? null,
       account: (details.account as string | null) ?? null,
       accounts: details.accounts as IntegrationInfo["accounts"],
+      ai: details.ai as IntegrationInfo["ai"],
     };
   });
 }

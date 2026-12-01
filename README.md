@@ -4,7 +4,7 @@
 
 ADHD Dashboard answers one question every time you open it: *what should I work on right now?*
 Track time across your projects with one click and see progress toward a combined daily goal.
-Get gentle nudges toward whatever you've neglected. Everything runs on your own machine, and your data never leaves it.
+Get gentle nudges toward whatever you've neglected. Everything runs on your own machine. Your data stays there unless you connect an integration or ask the optional AI assistant for help, and then only what you allow.
 
 - **One-click timers** per project. Start, pause, resume, stop. Only one timer runs at a time, and it survives restarts.
 - **A combined daily goal** (default 3 hours across *all* projects) with live progress, time remaining and a celebration when you hit it.
@@ -70,8 +70,8 @@ Your goal, theme, notifications and projects are configured in the app.
 
 - [Architecture](docs/ARCHITECTURE.md): stack, data model, local-first design, how Today's Focus and the score work
 - [macOS menu bar app](docs/MACOS.md)
-- [Google Calendar](docs/GOOGLE_CALENDAR.md) · [GitHub](docs/GITHUB.md) · [Gmail](docs/GMAIL.md)
-- [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar → integrations → AI assistant
+- [Google Calendar](docs/GOOGLE_CALENDAR.md) · [GitHub](docs/GITHUB.md) · [Gmail](docs/GMAIL.md) · [AI assistant](docs/AI.md)
+- [Roadmap](docs/ROADMAP.md): Phase 1 → macOS menu bar → integrations → AI assistant (in progress)
 - [Writing an integration](docs/INTEGRATIONS.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 

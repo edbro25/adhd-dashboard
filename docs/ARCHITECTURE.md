@@ -1,7 +1,7 @@
 # Architecture
 
 ADHD Dashboard is a **local-first** app. Your data lives in one SQLite file on your own machine.
-There is no account and no cloud server, and nothing leaves your computer unless you connect an integration.
+There is no account and no cloud server. Nothing leaves your computer unless you connect an integration or use the optional AI assistant, which sends only what you allow and only when you ask.
 
 ## Stack (and why)
 

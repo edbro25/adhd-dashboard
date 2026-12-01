@@ -23,6 +23,7 @@
     "bundle:server": "node scripts/bundle-server.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@tanstack/react-query": "^5.108.4",
     "better-sqlite3": "^11.10.0",
     "clsx": "^2.1.1",

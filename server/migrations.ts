@@ -152,4 +152,23 @@ export const migrations: { version: number; sql: string }[] = [
       CREATE INDEX idx_email_project ON email_threads(project_id);
     `,
   },
+  {
+    version: 6,
+    sql: `
+      -- AI assistant results (morning briefings, project check-ins), with what they cost.
+      CREATE TABLE ai_results (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL,                  -- 'briefing' | 'project'
+        day TEXT NOT NULL,                   -- local YYYY-MM-DD it was made for
+        project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+        content TEXT NOT NULL,               -- JSON, already validated
+        model TEXT NOT NULL,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        cost_usd REAL NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX idx_ai_results ON ai_results(kind, day, project_id);
+    `,
+  },
 ];

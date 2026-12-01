@@ -7,6 +7,7 @@ import { api, queryClient, useIntegrations } from "../lib/api";
 import { fmtRelative } from "../lib/format";
 import { Button, Card, cn } from "../components/ui";
 import { GitHubCard } from "../components/GitHubCard";
+import { AiCard } from "../components/AiCard";
 
 const ICONS: Record<string, typeof Bot> = { calendar: CalendarDays, dev: Github, email: Mail, ai: Bot };
 const refresh = () => queryClient.invalidateQueries();
@@ -46,7 +47,9 @@ export default function Integrations() {
       )}
       <div className="grid gap-3 md:grid-cols-2">
         {data.map((i) =>
-          i.id === "github" ? (
+          i.id === "claude" ? (
+            <AiCard key={i.id} i={i} onError={(text) => setBanner({ kind: "error", text })} onOk={(text) => setBanner({ kind: "ok", text })} />
+          ) : i.id === "github" ? (
             <GitHubCard key={i.id} i={i} onError={(text) => setBanner({ kind: "error", text })} onOk={(text) => setBanner({ kind: "ok", text })} />
           ) : i.available ? (
             <LiveCard key={i.id} i={i} onError={(text) => setBanner({ kind: "error", text })} />

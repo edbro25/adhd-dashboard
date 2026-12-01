@@ -29,7 +29,7 @@ Everything that connects to an outside service (integrations, then the AI assist
 2. ✅ GitHub: read-only fine-grained tokens, multiple accounts, repos auto/manually linked to projects, commits/PRs/issues on cards and in a feed ([guide](GITHUB.md))
 3. ✅ Gmail: read-only metadata, multiple accounts, "waiting on you" and "follow up" lists, project links, Done ([guide](GMAIL.md))
 
-## Phase 4: AI productivity assistant (last)
-- Morning briefing ("Here's your plan for today…") built from tasks, tracked history, calendar and integration activity
-- Project summaries, blockers, next-action suggestions
-- Delegated agent tasks with an explicit approve/deny step for every action
+## Phase 4: AI productivity assistant (in progress, see [AI.md](AI.md))
+- ✅ "Plan my day": focus blocks with first steps, built from tasks, tracked history, calendar, email and GitHub (each source opt-in, previewable)
+- ✅ Project check-ins: status, next action, blockers
+- ⏳ Delegated agent tasks with an explicit approve/deny step for every action

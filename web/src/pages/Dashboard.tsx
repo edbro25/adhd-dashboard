@@ -10,6 +10,8 @@ import { ProjectCard } from "../components/ProjectCard";
 import { ProjectDialog } from "../components/ProjectDialog";
 import { AwayPrompt } from "../components/AwayPrompt";
 import { InboxCard } from "../components/InboxCard";
+import { BriefingCard } from "../components/BriefingCard";
+import { CheckInDialog } from "../components/CheckInDialog";
 
 export function shareFor(p: Project, goal: number, active: number) {
   return p.dailyGoalMinutes > 0 ? p.dailyGoalMinutes : active ? Math.round(goal / active) : 0;
@@ -19,6 +21,9 @@ export default function Dashboard() {
   const q = useDashboard();
   const live = useLiveDashboard(q.data);
   const [editing, setEditing] = useState<Project | null | "new">(null);
+  const [checkIn, setCheckIn] = useState<Project | null>(null);
+  const { data: integrations = [] } = useIntegrations();
+  const aiOn = integrations.some((i) => i.id === "claude" && i.status === "connected");
 
   if (q.isError) return <Empty title="Can't reach the local server">Start it with <code className="text-fg">npm run dev</code> and refresh.</Empty>;
   if (!live) return <Skeleton />;
@@ -36,6 +41,8 @@ export default function Dashboard() {
         <ScoreCard live={live} />
       </div>
 
+      {aiOn && <BriefingCard projects={live.projects.map((r) => r.project)} runningProjectId={live.timer.status === "running" ? live.timer.projectId : null} />}
+
       <section>
         <SectionTitle action={<Button size="sm" variant="ghost" onClick={() => setEditing("new")}><Plus size={14} /> Project</Button>}>Projects</SectionTitle>
         {live.projects.length === 0 ? (
@@ -50,6 +57,7 @@ export default function Dashboard() {
                 shareMinutes={shareFor(row.project, live.goalMinutes, live.projects.length)}
                 isFocus={live.focus?.projectId === row.project.id}
                 onEdit={() => setEditing(row.project)}
+                onCheckIn={aiOn ? () => setCheckIn(row.project) : undefined}
               />
             ))}
           </div>
@@ -65,6 +73,7 @@ export default function Dashboard() {
         {live.devActivity.length > 0 && <DevFeed live={live} />}
       </div>
 
+      <CheckInDialog project={checkIn} onClose={() => setCheckIn(null)} />
       <ProjectDialog open={editing !== null} project={editing === "new" ? null : editing} onClose={() => setEditing(null)} evenShare={evenShare} />
     </div>
   );
