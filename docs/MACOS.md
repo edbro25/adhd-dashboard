@@ -88,6 +88,9 @@ Turn all of them off with **Settings → macOS notifications**.
 
 ## Signing and distribution
 
+`npm run app:build` compiles with `--remap-path-prefix=$HOME=~`, so the binary records build paths as `~/…` instead of
+`/Users/<you>/…`. A build you share doesn't reveal your macOS username.
+
 Builds are **ad-hoc signed** (`signingIdentity: "-"`): the whole bundle is sealed, so `codesign --verify --deep --strict` passes and macOS keeps
 permissions like notifications attached to the app. They run on the Mac that built them. Anyone opening a downloaded copy gets a warning the first time: open the app once,
 then go to **System Settings → Privacy & Security** and click **Open Anyway** (on macOS 14 and earlier, right-click the app → **Open** also works).

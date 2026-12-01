@@ -18,7 +18,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "app:dev": "PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri dev",
-    "app:build": "npm run build && npm run bundle:server && PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri build",
+    "app:build": "npm run build && npm run bundle:server && RUSTFLAGS=\"--remap-path-prefix=$HOME=~\" PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri build",
     "tauri": "PATH=\"$PATH:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin\" tauri",
     "bundle:server": "node scripts/bundle-server.mjs",
     "app:install": "sh scripts/install-app.sh",

@@ -17,10 +17,15 @@ pub fn is_up() -> bool {
 }
 
 /// Where the adhd-dashboard checkout lives (debug builds run `npm run dev` there). Override with ADHD_DASHBOARD_HOME.
+/// Release builds resolve it at runtime (~/Projects/adhd-dashboard) so the builder's own path isn't baked into the binary.
 pub fn project_dir() -> PathBuf {
-    std::env::var_os("ADHD_DASHBOARD_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".."))
+    if let Some(dir) = std::env::var_os("ADHD_DASHBOARD_HOME") {
+        return PathBuf::from(dir);
+    }
+    #[cfg(debug_assertions)]
+    return PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    #[cfg(not(debug_assertions))]
+    return home().join("Projects/adhd-dashboard");
 }
 
 fn home() -> PathBuf {
