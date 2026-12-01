@@ -6,6 +6,7 @@ import type { IntegrationInfo } from "@shared/types";
 import { api, queryClient, useIntegrations } from "../lib/api";
 import { fmtRelative } from "../lib/format";
 import { Button, Card, cn } from "../components/ui";
+import { GitHubCard } from "../components/GitHubCard";
 
 const ICONS: Record<string, typeof Bot> = { calendar: CalendarDays, dev: Github, email: Mail, ai: Bot };
 const refresh = () => queryClient.invalidateQueries();
@@ -44,7 +45,15 @@ export default function Integrations() {
         </div>
       )}
       <div className="grid gap-3 md:grid-cols-2">
-        {data.map((i) => (i.available ? <LiveCard key={i.id} i={i} onError={(text) => setBanner({ kind: "error", text })} /> : <ComingSoon key={i.id} i={i} />))}
+        {data.map((i) =>
+          i.id === "github" ? (
+            <GitHubCard key={i.id} i={i} onError={(text) => setBanner({ kind: "error", text })} onOk={(text) => setBanner({ kind: "ok", text })} />
+          ) : i.available ? (
+            <LiveCard key={i.id} i={i} onError={(text) => setBanner({ kind: "error", text })} />
+          ) : (
+            <ComingSoon key={i.id} i={i} />
+          ),
+        )}
       </div>
       <p className="text-xs text-faint">Building an integration? See <code>docs/INTEGRATIONS.md</code>.</p>
     </div>
@@ -129,14 +138,14 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
                   </div>
                 </div>
                 {a.error && <p className="mt-2 flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {a.error}</p>}
-                {a.calendars.length > 0 && (
+                {a.calendars && a.calendars.length > 0 && (
                   <div className="mt-2 grid gap-1 sm:grid-cols-2">
                     {a.calendars.map((c) => (
                       <label key={c.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-raised"
                         title={c.duplicateOf ? `Also in ${c.duplicateOf}: shown once, from that account` : undefined}>
                         <input type="checkbox" className="accent-[rgb(var(--accent))]" checked={c.selected} disabled={act.isPending}
                           onChange={(e) => {
-                            const ids = a.calendars.filter((x) => (x.id === c.id ? e.target.checked : x.selected)).map((x) => x.id);
+                            const ids = a.calendars!.filter((x) => (x.id === c.id ? e.target.checked : x.selected)).map((x) => x.id);
                             act.mutate({ path: "", method: "PATCH", json: { account: a.id, selectedCalendarIds: ids } });
                           }} />
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color ?? "rgb(var(--faint))" }} />

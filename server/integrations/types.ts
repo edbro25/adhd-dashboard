@@ -43,8 +43,11 @@ export interface Integration {
   /** false = descriptor only ("coming soon"). */
   available: boolean;
   /** Begin auth. Returns a URL to open (OAuth) or null when no redirect is needed. */
-  /** `account` pre-selects an existing account when reconnecting it. */
-  connect(ctx: IntegrationContext, opts?: { account?: string }): Promise<{ authUrl: string | null }>;
+  /**
+   * OAuth plugins return an auth URL to open (`account` pre-selects one when reconnecting).
+   * Token plugins (e.g. GitHub fine-grained tokens) receive `token`, validate and store it, and return authUrl: null.
+   */
+  connect(ctx: IntegrationContext, opts?: { account?: string; token?: string }): Promise<{ authUrl: string | null }>;
   /** OAuth redirect handler. */
   handleCallback?(ctx: IntegrationContext, params: URLSearchParams): Promise<void>;
   /** Disconnect one account (multi-account plugins) or everything when `account` is omitted. */

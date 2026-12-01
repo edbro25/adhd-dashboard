@@ -1,4 +1,4 @@
-import { Pause, Play, Square, Sparkles, Pencil } from "lucide-react";
+import { Pause, Play, Square, Sparkles, Pencil, GitCommitHorizontal, GitPullRequest, CircleDot } from "lucide-react";
 import type { ProjectToday, TimerState } from "@shared/types";
 import { Button, Card, Progress, cn } from "./ui";
 import { fmtDuration, fmtHours, fmtRelative, pct } from "../lib/format";
@@ -49,6 +49,21 @@ export function ProjectCard({
         </span>
       </div>
       <Progress value={progress} color={p.color} />
+
+      {row.dev && (
+        <a href={row.dev.latest?.url ?? undefined} target="_blank" rel="noreferrer"
+          title={[
+            `${row.dev.commitsWeek} commit${row.dev.commitsWeek === 1 ? "" : "s"} this week`,
+            row.dev.openPrs ? `${row.dev.openPrs} open pull request${row.dev.openPrs === 1 ? "" : "s"}` : "",
+            row.dev.openIssues ? `${row.dev.openIssues} open issue${row.dev.openIssues === 1 ? "" : "s"}` : "",
+            row.dev.latest ? `Latest: ${row.dev.latest.title} (${row.dev.latest.repo}, ${fmtRelative(row.dev.latest.at, now)})` : "No recent activity",
+          ].filter(Boolean).join("\n")}
+          className="mt-3 flex items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-lg bg-raised/60 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:text-fg">
+          <span className="inline-flex items-center gap-1"><GitCommitHorizontal size={12} /><span className="tabular">{row.dev.commitsWeek}</span> this week</span>
+          {row.dev.openPrs > 0 && <span className="inline-flex items-center gap-1"><GitPullRequest size={11} /><span className="tabular">{row.dev.openPrs}</span></span>}
+          {row.dev.openIssues > 0 && <span className="inline-flex items-center gap-1"><CircleDot size={11} /><span className="tabular">{row.dev.openIssues}</span></span>}
+        </a>
+      )}
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-[11px]">
         <Stat label="Week" value={fmtDuration(row.weekMs, { compact: true })} />

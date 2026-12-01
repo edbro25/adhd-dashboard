@@ -26,7 +26,11 @@ export function integrationRouter(db: DB, opts: RegistryOptions = {}) {
     const i = available(req.params.id);
     try {
       const account = typeof req.body?.account === "string" ? req.body.account : undefined;
-      res.json(await i.connect(makeContext(db, i, opts), { account }));
+      const token = typeof req.body?.token === "string" ? req.body.token.trim() : undefined;
+      const result = await i.connect(makeContext(db, i, opts), { account, token });
+      // Token-based connections are complete right away: sync once so the UI has data.
+      if (!result.authUrl) await runSync(db, i, opts);
+      res.json(result);
     } catch (e) {
       throw userError(e);
     }

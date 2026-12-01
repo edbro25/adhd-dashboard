@@ -3,6 +3,7 @@ import { getSettings, getTimer, listProjects, toTask } from "./repo";
 import { dayKey, effectiveEnd, HOUR, MIN, overlap, startOfDay, startOfMonth, startOfWeek, addDays } from "./time";
 import { upcomingEvents } from "./calendar";
 import { getAway } from "./away";
+import { devSummaries, recentActivity } from "./github";
 import type { CalendarEvent, DashboardData, FocusSuggestion, Insight, Project, ProjectToday, Settings } from "../shared/types";
 
 /** Each project's share of the combined goal: its own target, or an even split. */
@@ -155,6 +156,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
     (db.prepare("SELECT * FROM tasks WHERE is_current = 1 AND status != 'done'").all() as any[]).map((r) => [r.project_id, toTask(r)]),
   );
 
+  const dev = devSummaries(db, now);
   const rows: ProjectToday[] = projects.map((p) => {
     const a = agg.get(p.id) ?? { today: 0, week: 0, month: 0 };
     const l = life.get(p.id);
@@ -168,6 +170,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
       lastActivityAt: runningMs ? now : (l?.last ?? null),
       currentTask: currentTasks.get(p.id) ?? null,
       openTaskCount: openCount.get(p.id) ?? 0,
+      dev: dev.get(p.id) ?? null,
     };
   });
 
@@ -203,6 +206,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
       : [],
     upcoming,
     away: getAway(db, now),
+    devActivity: recentActivity(db),
   };
 }
 

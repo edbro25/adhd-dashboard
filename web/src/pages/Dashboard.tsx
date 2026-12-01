@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, CalendarDays, Check, CheckCircle2, Flame, PartyPopper, Play, Plus, Sparkles, Target } from "lucide-react";
+import { Bell, CalendarDays, Check, CheckCircle2, CircleDot, Flame, GitCommitHorizontal, GitPullRequest, PartyPopper, Play, Plus, Sparkles, Target } from "lucide-react";
 import type { Project } from "@shared/types";
 import { api, useApiMutation, useDashboard, useIntegrations, useTimer } from "../lib/api";
 import { useLiveDashboard, type LiveDashboard } from "../lib/live";
@@ -60,6 +60,7 @@ export default function Dashboard() {
         <Insights live={live} />
         <RecentTasks live={live} />
         <Upcoming live={live} />
+        {live.devActivity.length > 0 && <DevFeed live={live} />}
       </div>
 
       <ProjectDialog open={editing !== null} project={editing === "new" ? null : editing} onClose={() => setEditing(null)} evenShare={evenShare} />
@@ -328,6 +329,33 @@ function Upcoming({ live }: { live: LiveDashboard }) {
           })}
         </ul>
       )}
+    </Card>
+  );
+}
+
+function DevFeed({ live }: { live: LiveDashboard }) {
+  const byId = new Map(live.projects.map((r) => [r.project.id, r.project]));
+  const icon = { commit: GitCommitHorizontal, pr: GitPullRequest, issue: CircleDot };
+  return (
+    <Card className="p-5 lg:col-span-2">
+      <SectionTitle action={<Link to="/integrations" className="text-xs text-muted hover:text-fg">Repositories →</Link>}>Development activity</SectionTitle>
+      <ul className="grid gap-x-6 gap-y-1 md:grid-cols-2">
+        {live.devActivity.map((a) => {
+          const Icon = icon[a.kind];
+          const p = a.projectId ? byId.get(a.projectId) : undefined;
+          return (
+            <li key={a.id}>
+              <a href={a.url ?? undefined} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-raised/60">
+                <Icon size={14} className={cn("shrink-0", a.state === "merged" ? "text-[#9085e9]" : a.state === "open" ? "text-good" : "text-muted")} />
+                {p && <Dot color={p.color} />}
+                <span className="min-w-0 flex-1 truncate">{a.number ? <span className="text-faint">#{a.number} </span> : null}{a.title}</span>
+                <span className="hidden shrink-0 text-xs text-faint sm:inline">{a.isMine ? "you" : a.author}</span>
+                <span className="w-16 shrink-0 text-right text-xs text-faint">{fmtRelative(a.at, live.liveNow)}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
     </Card>
   );
 }

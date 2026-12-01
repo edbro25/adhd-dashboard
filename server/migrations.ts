@@ -88,4 +88,38 @@ export const migrations: { version: number; sql: string }[] = [
       ALTER TABLE timer_state ADD COLUMN away_to INTEGER;
     `,
   },
+  {
+    version: 4,
+    sql: `
+      -- Repositories visible to a connected GitHub account, and which project each one belongs to.
+      CREATE TABLE github_repos (
+        id TEXT PRIMARY KEY,                 -- "<accountId>|<owner/name>"
+        account_id TEXT NOT NULL,
+        full_name TEXT NOT NULL,
+        private INTEGER NOT NULL DEFAULT 0,
+        default_branch TEXT,
+        pushed_at INTEGER,
+        html_url TEXT,
+        project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+        project_source TEXT                  -- 'auto' (name match) | 'manual'
+      );
+      CREATE INDEX idx_gh_repos_project ON github_repos(project_id);
+      -- Recent activity in linked repositories (read-only copies).
+      CREATE TABLE github_activity (
+        id TEXT PRIMARY KEY,                 -- "<repoId>:commit:<sha>" | ":pr:<n>" | ":issue:<n>"
+        repo_id TEXT NOT NULL REFERENCES github_repos(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,                  -- commit | pr | issue
+        number INTEGER,
+        title TEXT NOT NULL,
+        url TEXT,
+        author TEXT,
+        is_mine INTEGER NOT NULL DEFAULT 0,
+        state TEXT,                          -- open | closed | merged (commits: NULL)
+        at INTEGER NOT NULL,                 -- commit date, or last update for PRs/issues
+        created_at INTEGER
+      );
+      CREATE INDEX idx_gh_activity_repo ON github_activity(repo_id, at);
+      CREATE INDEX idx_gh_activity_at ON github_activity(at);
+    `,
+  },
 ];

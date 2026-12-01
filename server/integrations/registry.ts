@@ -1,6 +1,7 @@
 import type { DB } from "../db";
 import type { IntegrationInfo } from "../../shared/types";
 import { googleCalendar } from "./googleCalendar";
+import { github } from "./github";
 import type { Fetch, Integration, IntegrationContext, IntegrationStatus } from "./types";
 
 // Plugins that aren't built yet are descriptors with "coming soon" behaviour,
@@ -14,12 +15,7 @@ const stub = (i: Omit<Integration, "connect" | "disconnect" | "sync" | "availabl
 
 export const integrations: Integration[] = [
   googleCalendar,
-  stub({
-    id: "github", name: "GitHub", category: "dev", phase: 3,
-    description: "Link repositories to projects and show commits, pull requests and issues on project cards.",
-    scopes: [{ id: "read:user", description: "Read your profile" }, { id: "repo:status", description: "Read commit and PR activity" }],
-    requiredEnv: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"],
-  }),
+  github,
   stub({
     id: "gmail", name: "Gmail", category: "email", phase: 3,
     description: "Surface project-related emails and follow-ups. Read-only: never sends, archives or deletes mail.",

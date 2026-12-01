@@ -26,7 +26,7 @@ Everything that connects to an outside service (integrations, then the AI assist
 ## Phase 3: Integrations
 1. Google Calendar: ✅ built (upcoming meetings, meeting nudges, auto + manual project links, planned vs. tracked per day, [guide](GOOGLE_CALENDAR.md)).
    Still needs connecting to a real account and verifying.
-2. GitHub: link repos to projects, show commits, PRs and issues on cards
+2. ✅ GitHub: read-only fine-grained tokens, multiple accounts, repos auto/manually linked to projects, commits/PRs/issues on cards and in a feed ([guide](GITHUB.md))
 3. Gmail: project-related threads and follow-ups (read-only)
 
 ## Phase 4: AI productivity assistant (last)

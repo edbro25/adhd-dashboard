@@ -71,6 +71,39 @@ export interface ProjectToday {
   lastActivityAt: number | null;
   currentTask: Task | null;
   openTaskCount: number;
+  dev: DevSummary | null; // GitHub activity for this project's linked repos (null when none are linked)
+}
+
+export interface DevSummary {
+  repos: number;
+  commitsWeek: number; // commits on the default branch in the last 7 days
+  openPrs: number;
+  openIssues: number;
+  latest: DevActivity | null;
+}
+
+export interface DevActivity {
+  id: string;
+  kind: "commit" | "pr" | "issue";
+  repo: string; // owner/name
+  number: number | null;
+  title: string;
+  url: string | null;
+  author: string | null;
+  isMine: boolean;
+  state: "open" | "closed" | "merged" | null;
+  at: number;
+  projectId: number | null;
+}
+
+export interface GithubRepoLink {
+  id: string;
+  fullName: string;
+  private: boolean;
+  pushedAt: number | null;
+  url: string | null;
+  projectId: number | null;
+  projectSource: "auto" | "manual" | null;
 }
 
 export interface FocusSuggestion {
@@ -102,6 +135,7 @@ export interface DashboardData {
   recentlyCompleted: (Task & { projectName: string; color: string })[];
   insights: Insight[];
   upcoming: CalendarEvent[]; // ongoing + next events through tomorrow (empty when no calendar is connected)
+  devActivity: DevActivity[]; // recent GitHub activity across linked repos (empty when not connected)
   away: AwayPeriod | null; // pending idle period to keep or discard
 }
 
@@ -143,10 +177,11 @@ export interface IntegrationInfo {
 }
 
 export interface IntegrationAccount {
-  id: string; // stable key, e.g. the Google account email
-  email: string;
+  id: string; // stable key, e.g. the Google account email or GitHub login
+  email: string; // display name: email for Google, @login for GitHub
   error: string | null; // e.g. "access expired": this account needs reconnecting
-  calendars: { id: string; name: string; color: string | null; selected: boolean; duplicateOf?: string }[];
+  repos?: GithubRepoLink[]; // GitHub: repositories this account can see
+  calendars?: { id: string; name: string; color: string | null; selected: boolean; duplicateOf?: string }[];
 }
 
 export interface AnalyticsDay {
