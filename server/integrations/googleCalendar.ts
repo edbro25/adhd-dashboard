@@ -6,7 +6,7 @@
 // Synced events use calendar_id = "<accountId>|<googleCalendarId>" so accounts never collide.
 import { clearEvents, replaceEvents, type IncomingEvent } from "../calendar";
 import { addDays, startOfDay } from "../time";
-import { exchangeCode, OAuthError, refreshTokens, revoke, startAuth, takePending, type GoogleTokens } from "./googleOAuth";
+import { exchangeCode, googleAccountUsedElsewhere, OAuthError, refreshTokens, revoke, startAuth, takePending, type GoogleTokens } from "./googleOAuth";
 import type { Integration, IntegrationContext } from "./types";
 import type { IntegrationAccount } from "../../shared/types";
 
@@ -89,10 +89,16 @@ async function accessToken(ctx: IntegrationContext, acct: Account): Promise<stri
   }
 }
 
-async function get<T>(ctx: IntegrationContext, acct: Account, path: string, params: Record<string, string> = {}): Promise<T> {
+async function get<T>(ctx: IntegrationContext, acct: Account, path: string, params: Record<string, string> = {}, retried = false): Promise<T> {
   const token = await accessToken(ctx, acct);
   const res = await ctx.fetch(`${API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } });
   const json = (await res.json().catch(() => ({}))) as any;
+  if (res.status === 401) {
+    // The access token was rejected early (e.g. revoked). Get a fresh one once; if Google refuses, the user must reconnect.
+    if (retried) throw new OAuthError(`Google no longer accepts access for ${acct.email}. Reconnect it.`, "invalid_grant");
+    acct.tokens = { ...acct.tokens, expiresAt: 0 };
+    return get<T>(ctx, acct, path, params, true);
+  }
   if (!res.ok) throw new Error(json?.error?.message ?? `Google Calendar API error (${res.status})`);
   return json as T;
 }
@@ -214,7 +220,7 @@ export const googleCalendar: Integration = {
     if (opts?.account && !gone.length) throw new OAuthError("That account isn't connected.", "bad_request");
     for (const a of gone) {
       const token = a.tokens.refreshToken ?? a.tokens.accessToken;
-      if (token) await revoke(ctx.fetch, token);
+      if (token && !googleAccountUsedElsewhere(ctx.db, a.id, ID)) await revoke(ctx.fetch, token);
       ctx.db.prepare("DELETE FROM calendar_events WHERE integration_id = ? AND calendar_id LIKE ? ESCAPE '\\'").run(ID, `${a.id.replace(/[\\%_]/g, "\\$&")}|%`);
     }
     const rest = list.filter((a) => !gone.includes(a));

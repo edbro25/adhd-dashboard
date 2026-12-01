@@ -6,7 +6,7 @@
 // but asks for its own consent so you can connect mail and calendar independently.
 import { matchProject } from "../calendar";
 import { listProjects } from "../repo";
-import { exchangeCode, OAuthError, refreshTokens, revoke, startAuth, takePending, type GoogleTokens } from "./googleOAuth";
+import { exchangeCode, googleAccountUsedElsewhere, OAuthError, refreshTokens, revoke, startAuth, takePending, type GoogleTokens } from "./googleOAuth";
 import type { Integration, IntegrationContext } from "./types";
 import type { IntegrationAccount } from "../../shared/types";
 
@@ -59,10 +59,16 @@ async function accessToken(ctx: IntegrationContext, acct: Account): Promise<stri
   }
 }
 
-async function get<T>(ctx: IntegrationContext, acct: Account, path: string, params: [string, string][] = []): Promise<T> {
+async function get<T>(ctx: IntegrationContext, acct: Account, path: string, params: [string, string][] = [], retried = false): Promise<T> {
   const token = await accessToken(ctx, acct);
   const res = await ctx.fetch(`${API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } });
   const json = (await res.json().catch(() => ({}))) as any;
+  if (res.status === 401) {
+    // The access token was rejected early (e.g. revoked). Get a fresh one once; if Google refuses, the user must reconnect.
+    if (retried) throw new OAuthError(`Google no longer accepts Gmail access for ${acct.email}. Reconnect it.`, "invalid_grant");
+    acct.tokens = { ...acct.tokens, expiresAt: 0 };
+    return get<T>(ctx, acct, path, params, true);
+  }
   if (res.status === 403 && /has not been used|is disabled/i.test(json?.error?.message ?? ""))
     throw new OAuthError("The Gmail API isn't enabled in your Google Cloud project. Enable it (see docs/GMAIL.md), then Sync now.", "api_disabled");
   const reason = json?.error?.errors?.[0]?.reason ?? json?.error?.status ?? "";
@@ -235,7 +241,7 @@ export const gmail: Integration = {
     if (opts?.account && !gone.length) throw new OAuthError("That account isn't connected.", "bad_request");
     for (const a of gone) {
       const token = a.tokens.refreshToken ?? a.tokens.accessToken;
-      if (token) await revoke(ctx.fetch, token);
+      if (token && !googleAccountUsedElsewhere(ctx.db, a.id, ID)) await revoke(ctx.fetch, token);
       ctx.db.prepare("DELETE FROM email_threads WHERE account_id = ?").run(a.id);
     }
     save(ctx, list.filter((a) => !gone.includes(a)));

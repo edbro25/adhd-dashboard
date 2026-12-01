@@ -123,3 +123,12 @@ export function emailFromIdToken(idToken: unknown): string | null {
     return null;
   }
 }
+
+/**
+ * Calendar and Gmail share one OAuth client, and Google ties all of an account's tokens for a client to one grant:
+ * revoking any of them withdraws access for both. Only revoke when no other Google integration still uses the account.
+ */
+export function googleAccountUsedElsewhere(db: { prepare(sql: string): { all(...a: unknown[]): unknown[] } }, accountId: string, integrationId: string): boolean {
+  const rows = db.prepare("SELECT id, config FROM integrations WHERE id IN ('google-calendar', 'gmail') AND id != ?").all(integrationId) as { id: string; config: string }[];
+  return rows.some((r) => (JSON.parse(r.config).accounts ?? []).some((a: { id: string }) => a.id === accountId));
+}

@@ -254,6 +254,43 @@ describe("Google Calendar: multiple accounts", () => {
   });
 });
 
+describe("Google Calendar: rejected tokens", () => {
+  const forgetAccessTokens = (email: string) => {
+    for (const [t, owner] of google.state.accessOwner) if (owner === email) google.state.accessOwner.delete(t);
+  };
+
+  it("recovers by itself when Google rejects an access token that hasn't expired yet", async () => {
+    await connect();
+    forgetAccessTokens(ME); // Google drops the access token early; the refresh token still works
+    expect((await api("/integrations/google-calendar/sync", { method: "POST" })).status).toBe(200);
+    expect((await info()).accounts[0]).toMatchObject({ error: null, needsReconnect: false });
+  });
+
+  it("asks to reconnect (red, not amber) when access was revoked", async () => {
+    await connect();
+    await connect("work-code");
+    forgetAccessTokens(WORK);
+    google.state.revokedRefresh.add("refresh-work");
+    await api("/integrations/google-calendar/sync", { method: "POST" });
+    const work = (await info()).accounts.find((a: any) => a.email === WORK);
+    expect(work.needsReconnect).toBe(true);
+    expect(work.error).toMatch(/work@example\.com.*Reconnect/);
+  });
+
+  it("disconnecting doesn't revoke Google access that Gmail still uses for the same account", async () => {
+    await connect();
+    db.prepare("INSERT INTO integrations (id, enabled, status, config) VALUES ('gmail', 1, 'connected', ?)").run(JSON.stringify({ accounts: [{ id: ME, email: ME }] }));
+    await api("/integrations/google-calendar/disconnect", { method: "POST", json: { account: ME } });
+    expect(google.state.revoked).toEqual([]); // revoking would also have cut off Gmail
+    expect(await eventsOn(clock)).toEqual([]); // but Calendar's data is still removed locally
+
+    await connect();
+    db.prepare("UPDATE integrations SET config = ? WHERE id = 'gmail'").run(JSON.stringify({ accounts: [] }));
+    await api("/integrations/google-calendar/disconnect", { method: "POST", json: { account: ME } });
+    expect(google.state.revoked).toEqual(["refresh-secret"]); // nobody else uses it now: revoke
+  });
+});
+
 describe("Google Calendar: syncing", () => {
   it("keeps manual links across syncs and drops events deleted upstream", async () => {
     await connect();
