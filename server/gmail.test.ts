@@ -6,7 +6,7 @@ import { openDb, type DB } from "./db";
 import { apiRouter } from "./routes";
 import { createProject } from "./repo";
 import { getDashboard } from "./dashboard";
-import { summarizeThread } from "./integrations/gmail";
+import { summarizeThread, MAX_FETCHES_PER_SYNC } from "./integrations/gmail";
 import { DAY_MS, HOUR } from "./time";
 
 const ME = "me@example.com";
@@ -26,6 +26,8 @@ function fakeGmail(now: number) {
   const state = {
     revokedRefresh: new Set<string>(),
     apiDisabled: false,
+    quotaAfter: null as number | null, // start returning 429 after this many thread fetches
+    threadGets: 0,
     accessOwner: new Map<string, string>(),
     tokenCount: 0,
     threads: {
@@ -75,7 +77,13 @@ function fakeGmail(now: number) {
       return json(200, { threads: Object.entries(mine).filter(([, t]) => !t.old).map(([id, t]) => ({ id, historyId: t.h })) });
     }
     const m = url.pathname.match(/\/threads\/([^/]+)$/);
-    if (m) return json(200, { id: m[1], messages: mine[m[1]].msgs.map(msg) });
+    if (m) {
+      if (state.quotaAfter !== null && state.threadGets >= state.quotaAfter)
+        return json(429, { error: { status: "RESOURCE_EXHAUSTED", message: "Quota exceeded for quota metric 'Total Query Cost' and limit 'Units per minute per user'" } });
+      state.threadGets++;
+      await new Promise((r) => setTimeout(r, 2)); // let concurrent callers overlap
+      return json(200, { id: m[1], messages: mine[m[1]].msgs.map(msg) });
+    }
     return json(404, {});
   }) as typeof fetch;
   return { fetchImpl, state, calls };
@@ -196,6 +204,38 @@ describe("Gmail integration", () => {
     const r = await api("/integrations/gmail/disconnect", { method: "POST", json: { account: WORK } });
     expect(r.body.accounts.map((a: any) => a.email)).toEqual([ME]);
     expect(subjects(getDashboard(db, now).email.waiting)).not.toContain("Budget review");
+  });
+
+  it("a rate limit keeps what was fetched, doesn't ask to reconnect, and the next sync carries on", async () => {
+    for (let i = 0; i < 30; i++) g.state.threads[ME][`bulk${i}`] = { h: "1", msgs: [{ from: `P${i} <p${i}@x.com>`, to: ME, subject: `Hello ${i}`, labels: ["INBOX"], at: now - i * 60_000 }] };
+    g.state.quotaAfter = 12;
+    await connect();
+    let a = (await info()).accounts[0];
+    expect(a.error).toMatch(/slow down/);
+    expect(a.needsReconnect).toBe(false);
+    expect(a.threads).toBeGreaterThanOrEqual(12); // progress saved, not thrown away
+    expect((await info()).status).toBe("connected"); // temporary: no "needs attention"
+
+    g.state.quotaAfter = null; // a minute later
+    await api("/integrations/gmail/sync", { method: "POST" });
+    a = (await info()).accounts[0];
+    expect(a).toMatchObject({ error: null, needsReconnect: false, threads: 38 });
+  });
+
+  it("fetches at most a budget of threads per sync; the rest arrive next sync", async () => {
+    for (let i = 0; i < 100; i++) g.state.threads[ME][`bulk${i}`] = { h: "1", msgs: [{ from: `P${i} <p${i}@x.com>`, to: ME, subject: `Hello ${i}`, labels: ["INBOX"], at: now - i * 60_000 }] };
+    await connect();
+    expect(g.state.threadGets).toBe(MAX_FETCHES_PER_SYNC);
+    await api("/integrations/gmail/sync", { method: "POST" });
+    expect((await info()).accounts[0].threads).toBe(108);
+  });
+
+  it("overlapping sync requests share one run instead of doubling the requests", async () => {
+    await connect();
+    g.state.threads[ME].t1.h = "2"; // one changed thread
+    const before = g.state.threadGets;
+    await Promise.all([1, 2, 3].map(() => api("/integrations/gmail/sync", { method: "POST" })));
+    expect(g.state.threadGets - before).toBe(1);
   });
 
   it("explains when the Gmail API isn't enabled", async () => {

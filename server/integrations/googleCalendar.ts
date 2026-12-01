@@ -28,6 +28,7 @@ interface Account {
   tokens: GoogleTokens;
   calendars: CalendarInfo[];
   error: string | null;
+  needsReconnect?: boolean;
 }
 interface Config {
   accounts?: Account[];
@@ -200,6 +201,7 @@ export const googleCalendar: Integration = {
       // Reconnecting an account: fresh tokens, keep its calendar choices and event links.
       existing.tokens = { ...tokens, refreshToken: tokens.refreshToken ?? existing.tokens.refreshToken };
       existing.error = null;
+      existing.needsReconnect = false;
     } else {
       list.push({ id, email: address, tokens, calendars: [], error: null });
     }
@@ -243,10 +245,12 @@ export const googleCalendar: Integration = {
           retain.push(calKey(acct.id, c.id));
         }
         acct.error = null;
+        acct.needsReconnect = false;
       } catch (e) {
         // One account failing (e.g. expired access) must not hide the others' events: keep what we had.
         acct.error = (e as Error).message;
-        if ((e as { code?: string }).code === "invalid_grant") expired.add(acct.id);
+        acct.needsReconnect = (e as { code?: string }).code === "invalid_grant";
+        if (acct.needsReconnect) expired.add(acct.id);
         retain.push(...acct.calendars.filter((c) => c.selected).map((c) => calKey(acct.id, c.id)));
       }
     }
@@ -267,6 +271,7 @@ export const googleCalendar: Integration = {
       id: a.id,
       email: a.email,
       error: a.error,
+      needsReconnect: !!a.needsReconnect,
       calendars: a.calendars.map((c) => {
         const key = identity(a, c.id);
         const dup = c.selected && owner.has(key) ? owner.get(key) : undefined;

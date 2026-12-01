@@ -56,8 +56,25 @@ export function makeContext(db: DB, integration: Integration, opts: RegistryOpti
   };
 }
 
-/** Run a sync, recording success/failure on the integration row. Never throws. */
-export async function runSync(db: DB, integration: Integration, opts: RegistryOptions = {}) {
+type SyncOutcome = { ok: true; items: number } | { ok: false; error: string };
+const running = new WeakMap<DB, Map<string, Promise<SyncOutcome>>>();
+
+/**
+ * Run a sync, recording success/failure on the integration row. Never throws.
+ * Only one sync per integration runs at a time: callers that arrive meanwhile share its result,
+ * so connecting accounts back to back, the background timer and "Sync now" never pile up requests.
+ */
+export function runSync(db: DB, integration: Integration, opts: RegistryOptions = {}) {
+  const forDb = running.get(db) ?? new Map<string, Promise<SyncOutcome>>();
+  running.set(db, forDb);
+  const inFlight = forDb.get(integration.id);
+  if (inFlight) return inFlight;
+  const p = doSync(db, integration, opts).finally(() => forDb.delete(integration.id));
+  forDb.set(integration.id, p);
+  return p;
+}
+
+async function doSync(db: DB, integration: Integration, opts: RegistryOptions): Promise<SyncOutcome> {
   const ctx = makeContext(db, integration, opts);
   try {
     const r = await integration.sync(ctx);

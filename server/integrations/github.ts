@@ -25,6 +25,7 @@ interface Account {
   login: string;
   token: string;
   error: string | null;
+  needsReconnect?: boolean;
 }
 interface Config {
   accounts?: Account[];
@@ -164,7 +165,7 @@ export const github: Integration = {
     const list = accounts(ctx);
     const id = String(me.data.login).toLowerCase();
     const existing = list.find((a) => a.id === id);
-    if (existing) Object.assign(existing, { token, error: null, login: me.data.login });
+    if (existing) Object.assign(existing, { token, error: null, needsReconnect: false, login: me.data.login });
     else list.push({ id, login: me.data.login, token, error: null });
     save(ctx, list);
     return { authUrl: null };
@@ -200,9 +201,11 @@ export const github: Integration = {
           items += rows.length;
         }
         acct.error = null;
+        acct.needsReconnect = false;
       } catch (e) {
         acct.error = (e as Error).message; // keep this account's last good data; others continue
-        if ((e as { code?: string }).code === "invalid_grant") expired.add(acct.id);
+        acct.needsReconnect = (e as { code?: string }).code === "invalid_grant";
+        if (acct.needsReconnect) expired.add(acct.id);
       }
     }
     save(ctx, list);
@@ -213,7 +216,7 @@ export const github: Integration = {
 
   describe(ctx) {
     const list = accounts(ctx);
-    const out: IntegrationAccount[] = list.map((a) => ({ id: a.id, email: `@${a.login}`, error: a.error, repos: reposFor(ctx.db, a.id) }));
+    const out: IntegrationAccount[] = list.map((a) => ({ id: a.id, email: `@${a.login}`, error: a.error, needsReconnect: !!a.needsReconnect, repos: reposFor(ctx.db, a.id) }));
     return { account: list[0] ? `@${list[0].login}` : null, accounts: out };
   },
 

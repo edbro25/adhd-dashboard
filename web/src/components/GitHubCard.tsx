@@ -19,7 +19,7 @@ export function GitHubCard({ i, onError, onOk }: { i: IntegrationInfo; onError: 
     onSettled: refresh,
     onError: (e) => onError((e as Error).message),
   });
-  const broken = accounts.filter((a) => a.error).length;
+  const broken = accounts.filter((a) => a.needsReconnect).length;
 
   return (
     <Card className="flex flex-col gap-4 p-5 md:col-span-2">
@@ -94,7 +94,7 @@ function AccountRepos({ a, busy, act }: { a: IntegrationAccount; busy: boolean; 
     <div className="rounded-xl border border-line p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
-          <span className={cn("h-2 w-2 shrink-0 rounded-full", a.error ? "bg-red-500" : "bg-good")} />
+          <span className={cn("h-2 w-2 shrink-0 rounded-full", a.needsReconnect ? "bg-red-500" : a.error ? "bg-warn" : "bg-good")} />
           <span className="truncate">{a.email}</span>
           <span className="text-xs font-normal text-faint">{repos.length} repos · {linked.length} linked</span>
         </span>

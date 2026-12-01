@@ -17,13 +17,17 @@ export const WINDOW_DAYS = 14;
 // Skip noise Gmail already sorts away. Chats, spam and trash are excluded too.
 const QUERY = `newer_than:${WINDOW_DAYS}d -in:chats -in:spam -in:trash -category:promotions -category:social -category:forums`;
 const MAX_THREADS = 200;
-const CONCURRENCY = 5;
+const CONCURRENCY = 3;
+// Gmail limits how many request "units" one user may spend per minute (a thread fetch costs 10).
+// Fetch at most this many changed threads per sync; the rest follow on the next sync (newest first).
+export const MAX_FETCHES_PER_SYNC = 60;
 
 interface Account {
   id: string;
   email: string;
   tokens: GoogleTokens;
   error: string | null;
+  needsReconnect?: boolean; // access expired/revoked (vs. a temporary problem like a rate limit)
 }
 interface Config {
   accounts?: Account[];
@@ -61,6 +65,9 @@ async function get<T>(ctx: IntegrationContext, acct: Account, path: string, para
   const json = (await res.json().catch(() => ({}))) as any;
   if (res.status === 403 && /has not been used|is disabled/i.test(json?.error?.message ?? ""))
     throw new OAuthError("The Gmail API isn't enabled in your Google Cloud project. Enable it (see docs/GMAIL.md), then Sync now.", "api_disabled");
+  const reason = json?.error?.errors?.[0]?.reason ?? json?.error?.status ?? "";
+  if (res.status === 429 || (res.status === 403 && /rate|quota/i.test(`${reason} ${json?.error?.message ?? ""}`)))
+    throw new OAuthError("Gmail asked to slow down (per-minute limit). Progress is saved; it continues on the next sync.", "rate_limited");
   if (!res.ok) throw new Error(json?.error?.message ?? `Gmail API error (${res.status})`);
   return json as T;
 }
@@ -107,16 +114,21 @@ export function summarizeThread(thread: any, myEmail: string): Summary | null {
 }
 const decodeEntities = (s: string) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 
-async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length);
+/** Run `fn` over items with limited concurrency; stop starting new work after the first failure, then rethrow it. */
+async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>): Promise<void> {
   let next = 0;
+  let failure: unknown = null;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]);
+    while (!failure && next < items.length) {
+      const item = items[next++];
+      try {
+        await fn(item);
+      } catch (e) {
+        failure ??= e;
+      }
     }
   }));
-  return out;
+  if (failure) throw failure;
 }
 
 async function syncAccount(ctx: IntegrationContext, acct: Account): Promise<number> {
@@ -133,15 +145,14 @@ async function syncAccount(ctx: IntegrationContext, acct: Account): Promise<numb
   const known = new Map(
     (ctx.db.prepare("SELECT thread_id, history_id FROM email_threads WHERE account_id = ?").all(acct.id) as { thread_id: string; history_id: string }[]).map((r) => [r.thread_id, r.history_id]),
   );
-  // Only fetch threads that changed since the last sync (Gmail bumps historyId on any change).
-  const changed = listed.filter((t) => known.get(t.id) !== t.historyId);
-  const threads = await pool(changed, CONCURRENCY, (t) =>
-    get<any>(ctx, acct, `/threads/${t.id}`, [
-      ["format", "metadata"],
-      ...["From", "To", "Cc", "Subject", "List-Unsubscribe", "Precedence"].map((h) => ["metadataHeaders", h] as [string, string]),
-    ]),
-  );
+  // Threads that left the 14-day window (or were deleted) disappear. The listing is complete, so this is safe
+  // even if fetching details stops early below.
+  const seen = new Set(listed.map((t) => t.id));
+  for (const r of ctx.db.prepare("SELECT id, thread_id FROM email_threads WHERE account_id = ?").all(acct.id) as { id: string; thread_id: string }[])
+    if (!seen.has(r.thread_id)) ctx.db.prepare("DELETE FROM email_threads WHERE id = ?").run(r.id);
 
+  // Only fetch threads that changed since the last sync (Gmail bumps historyId on any change), newest first, within budget.
+  const changed = listed.filter((t) => known.get(t.id) !== t.historyId).slice(0, MAX_FETCHES_PER_SYNC);
   const projects = listProjects(ctx.db);
   const now = ctx.now();
   const upsert = ctx.db.prepare(`
@@ -156,23 +167,24 @@ async function syncAccount(ctx: IntegrationContext, acct: Account): Promise<numb
       project_id = CASE WHEN email_threads.project_source = 'manual' THEN email_threads.project_id ELSE excluded.project_id END,
       project_source = CASE WHEN email_threads.project_source = 'manual' THEN 'manual' ELSE excluded.project_source END
   `);
-  ctx.db.transaction(() => {
-    threads.forEach((t, i) => {
-      const s = summarizeThread(t, acct.email);
-      if (!s) return;
-      const pid = matchProject(`${s.subject} ${s.lastIsMine ? "" : s.lastFrom ?? ""}`, projects);
-      upsert.run({
-        id: `${acct.id}|${changed[i].id}`, account: acct.id, threadId: changed[i].id, historyId: changed[i].historyId, now,
-        ...s, lastIsMine: +s.lastIsMine, unread: +s.unread, important: +s.important, starred: +s.starred, inInbox: +s.inInbox,
-        automated: +s.automated, hasOthers: +s.hasOthers, projectId: pid, source: pid ? "auto" : null,
-      });
+  let saved = 0;
+  // Each thread is saved as soon as it arrives, so a rate limit mid-way keeps everything fetched so far.
+  await pool(changed, CONCURRENCY, async (t) => {
+    const thread = await get<any>(ctx, acct, `/threads/${t.id}`, [
+      ["format", "metadata"],
+      ...["From", "To", "Cc", "Subject", "List-Unsubscribe", "Precedence"].map((h) => ["metadataHeaders", h] as [string, string]),
+    ]);
+    const s = summarizeThread(thread, acct.email);
+    if (!s) return;
+    const pid = matchProject(`${s.subject} ${s.lastIsMine ? "" : s.lastFrom ?? ""}`, projects);
+    upsert.run({
+      id: `${acct.id}|${t.id}`, account: acct.id, threadId: t.id, historyId: t.historyId, now,
+      ...s, lastIsMine: +s.lastIsMine, unread: +s.unread, important: +s.important, starred: +s.starred, inInbox: +s.inInbox,
+      automated: +s.automated, hasOthers: +s.hasOthers, projectId: pid, source: pid ? "auto" : null,
     });
-    // Threads that left the 14-day window (or were deleted) disappear.
-    const seen = new Set(listed.map((t) => t.id));
-    for (const r of ctx.db.prepare("SELECT id, thread_id FROM email_threads WHERE account_id = ?").all(acct.id) as { id: string; thread_id: string }[])
-      if (!seen.has(r.thread_id)) ctx.db.prepare("DELETE FROM email_threads WHERE id = ?").run(r.id);
-  })();
-  return threads.length;
+    saved++;
+  });
+  return saved;
 }
 
 export const gmail: Integration = {
@@ -212,6 +224,7 @@ export const gmail: Integration = {
     if (existing) {
       existing.tokens = { ...tokens, refreshToken: tokens.refreshToken ?? existing.tokens.refreshToken };
       existing.error = null;
+      existing.needsReconnect = false;
     } else list.push({ id, email: address, tokens, error: null });
     save(ctx, list);
   },
@@ -237,9 +250,11 @@ export const gmail: Integration = {
       try {
         items += await syncAccount(ctx, acct);
         acct.error = null;
+        acct.needsReconnect = false;
       } catch (e) {
         acct.error = (e as Error).message; // others keep syncing; this account's threads are kept
-        if ((e as { code?: string }).code === "invalid_grant") expired.add(acct.id);
+        acct.needsReconnect = (e as { code?: string }).code === "invalid_grant";
+        if (acct.needsReconnect) expired.add(acct.id);
       }
     }
     save(ctx, list);
@@ -253,7 +268,7 @@ export const gmail: Integration = {
     const counts = new Map(
       (ctx.db.prepare("SELECT account_id, COUNT(*) n FROM email_threads GROUP BY account_id").all() as { account_id: string; n: number }[]).map((r) => [r.account_id, r.n]),
     );
-    const out: IntegrationAccount[] = list.map((a) => ({ id: a.id, email: a.email, error: a.error, threads: counts.get(a.id) ?? 0 }));
+    const out: IntegrationAccount[] = list.map((a) => ({ id: a.id, email: a.email, error: a.error, needsReconnect: !!a.needsReconnect, threads: counts.get(a.id) ?? 0 }));
     return { account: list[0]?.email ?? null, accounts: out };
   },
 };

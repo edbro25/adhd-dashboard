@@ -198,7 +198,8 @@ export interface IntegrationInfo {
 export interface IntegrationAccount {
   id: string; // stable key, e.g. the Google account email or GitHub login
   email: string; // display name: email for Google, @login for GitHub
-  error: string | null; // e.g. "access expired": this account needs reconnecting
+  error: string | null; // last sync problem for this account, if any
+  needsReconnect?: boolean; // true only when access expired/was revoked (temporary errors don't need the user)
   repos?: GithubRepoLink[]; // GitHub: repositories this account can see
   threads?: number; // Gmail: threads synced from the last 14 days
   calendars?: { id: string; name: string; color: string | null; selected: boolean; duplicateOf?: string }[];

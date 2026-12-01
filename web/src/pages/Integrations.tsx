@@ -98,7 +98,7 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
 
   const accounts = i.accounts ?? [];
   const connected = accounts.length > 0;
-  const broken = accounts.filter((a) => a.error).length;
+  const broken = accounts.filter((a) => a.needsReconnect).length;
   const badge = !connected ? null : broken === accounts.length ? (
     <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-500">Needs attention</span>
   ) : (
@@ -126,18 +126,22 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
               <div key={a.id} className="rounded-xl border border-line p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                    <span className={cn("h-2 w-2 shrink-0 rounded-full", a.error ? "bg-red-500" : "bg-good")} />
+                    <span className={cn("h-2 w-2 shrink-0 rounded-full", a.needsReconnect ? "bg-red-500" : a.error ? "bg-warn" : "bg-good")} />
                     <span className="truncate">{a.email}</span>
                   </span>
                   <div className="flex gap-1">
-                    {a.error && <Button variant="primary" size="sm" onClick={() => connect(a.email)} disabled={act.isPending}>Reconnect</Button>}
+                    {a.needsReconnect && <Button variant="primary" size="sm" onClick={() => connect(a.email)} disabled={act.isPending}>Reconnect</Button>}
                     <Button size="sm" variant="ghost" disabled={act.isPending}
                       onClick={() => confirm(`Disconnect ${a.email}? Its synced events are removed from this computer and access is revoked at Google.`) && act.mutate({ path: "disconnect", json: { account: a.id } })}>
                       <Unplug size={13} /> Disconnect
                     </Button>
                   </div>
                 </div>
-                {a.error && <p className="mt-2 flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {a.error}</p>}
+                {a.error && (
+                  <p className={cn("mt-2 flex items-start gap-2 rounded-lg px-3 py-2 text-xs", a.needsReconnect ? "bg-red-500/10 text-red-500" : "bg-warn/10 text-warn")}>
+                    <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {a.error}
+                  </p>
+                )}
                 {a.threads !== undefined && <p className="mt-1 pl-4 text-xs text-faint">{a.threads} thread{a.threads === 1 ? "" : "s"} from the last 14 days</p>}
                 {a.calendars && a.calendars.length > 0 && (
                   <div className="mt-2 grid gap-1 sm:grid-cols-2">
