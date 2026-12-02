@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ExternalLink, Pause, Play, Plus, Sparkles, Square } from "lucide-react";
+import { CalendarDays, ExternalLink, Pause, Play, Plus, Smartphone, Sparkles, Square } from "lucide-react";
+import { PhoneQr, usePhoneUrl } from "../components/PhoneQr";
 import { api, queryClient, useApiMutation, useDashboard, useProfile, useTimer } from "../lib/api";
 import { greeting } from "@shared/persona";
 import { AssistantAvatar } from "../components/AssistantAvatar";
@@ -26,6 +27,10 @@ export default function MenuBar() {
   const live = useLiveDashboard(q.data);
   const t = useTimer();
   const profile = useProfile();
+  const phoneUrl = usePhoneUrl();
+  const [showQr, setShowQr] = useState(false);
+  const showQrRef = useRef(false);
+  showQrRef.current = showQr;
   const [title, setTitle] = useState("");
   const [pid, setPid] = useState<number | "">("");
   const input = useRef<HTMLInputElement>(null);
@@ -47,7 +52,12 @@ export default function MenuBar() {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
     const onShow = () => queryClient.invalidateQueries();
-    const onKey = (e: KeyboardEvent) => void (e.key === "Escape" && native("hide_panel")?.catch(() => undefined));
+    // Esc closes the QR overlay first, then the panel.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showQrRef.current) setShowQr(false);
+      else void native("hide_panel")?.catch(() => undefined);
+    };
     window.addEventListener("panel-shown", onShow);
     window.addEventListener("keydown", onKey);
     return () => {
@@ -73,7 +83,7 @@ export default function MenuBar() {
 
   const shell = (children: React.ReactNode) => (
     <div className={cn("flex h-screen flex-col", inApp && "p-2")}>
-      <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden bg-panel text-fg", inApp ? "rounded-[14px] border border-line shadow-2xl" : "mx-auto my-6 w-[344px] rounded-2xl border border-line")}>
+      <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden bg-panel text-fg", inApp ? "rounded-[14px] border border-line shadow-2xl" : "mx-auto my-6 w-[344px] rounded-2xl border border-line")}>
         {children}
       </div>
     </div>
@@ -209,10 +219,18 @@ export default function MenuBar() {
       <div className="flex items-center justify-between border-t border-line px-3 py-2">
         <span className="text-[11px] text-faint">Score {live.score}{live.streakDays > 0 && ` · ${live.streakDays}-day streak`}</span>
         {openError && <span className="text-[11px] text-red-500">Couldn't open. Go to localhost:3000</span>}
-        <Button size="sm" variant="ghost" onClick={openDashboard}>
-          Open dashboard <ExternalLink size={12} />
-        </Button>
+        <div className="flex items-center gap-0.5">
+          {phoneUrl && (
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setShowQr(true)} aria-label="Open on your phone" title="Open on your phone">
+              <Smartphone size={14} />
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={openDashboard}>
+            Open dashboard <ExternalLink size={12} />
+          </Button>
+        </div>
       </div>
+      {showQr && phoneUrl && <PhoneQr url={phoneUrl} via={phoneUrl.includes(".ts.net") ? "tailscale" : "cloudflare"} onClose={() => setShowQr(false)} />}
     </>,
   );
 }
