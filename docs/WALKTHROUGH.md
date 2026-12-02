@@ -4,7 +4,7 @@ A hands-on pass over every feature, in the order you'd use them. Each line: **do
 Items marked **★** couldn't be checked automatically (they need your eyes, your screen, or a real write to an outside service),
 so they're the most valuable ones to try.
 
-Automated coverage: `npm test` (86 tests, including an end-to-end walk through every API flow) runs in a few seconds.
+Automated coverage: `npm test` (including an end-to-end walk through every API flow) runs in a few seconds.
 
 ---
 
@@ -57,8 +57,7 @@ Automated coverage: `npm test` (86 tests, including an end-to-end walk through e
       "You were away N min… Keep / Discard". **Discard** removes exactly that time; the timer keeps going.
       The same prompt shows on the dashboard. (Threshold: Settings → *Away from your Mac*.)
 - [ ] ★ **Native notifications**: nudges arrive as macOS notifications (outside quiet hours).
-- [ ] **Weekly summary**: Settings → Notifications → *Weekly summary* → **Preview**. The real one arrives Monday after 9:00
-      (this week's already went out: "Last week: 19h tracked…").
+- [ ] **Weekly summary**: Settings → Notifications → *Weekly summary* → **Preview**. The real one arrives Monday after 9:00.
 - [ ] Quit from the menu bar → the background server stops too. Open **ADHD Dashboard** from Applications → everything is back.
 - [ ] Click **ADHD Dashboard** in the Dock → the dashboard window opens. **⌘W** closes it; the menu bar timer stays.
 - [ ] ★ In that window: click an email (opens in your browser), **Export JSON** (lands in Downloads), upload an avatar.
@@ -66,29 +65,28 @@ Automated coverage: `npm test` (86 tests, including an end-to-end walk through e
 
 ## Phase 3: Integrations
 
-**Google Calendar** (2 accounts connected)
-- [ ] Integrations → both accounts green; tick/untick calendars → events update.
+**Google Calendar** (connect one or more accounts first)
+- [ ] Integrations → each account green; tick/untick calendars → events update.
 - [ ] Dashboard **Upcoming** card → today's/tomorrow's events; ▶ on a linked event starts its project. A meeting nudge appears 15 min before.
 - [ ] Calendar page → events on the grid; click a day → *Planned vs. tracked* and a project picker per event (your choice sticks).
 
-**GitHub** (connected; your token can see `edbro25/adhd-dashboard`)
-- [ ] Integrations → GitHub → **Show all** → pick a project for a repo. *(Verified live: linking it showed "14 commits this week" on the card; it's unlinked again now.)*
-- [ ] ★ To see your real projects' activity, add repo access to the token (or a second token) and link those repos.
+**GitHub** (connect a token first)
+- [ ] Integrations → GitHub → **Show all** → pick a project for a repo → its commits appear on that project's card.
+- [ ] ★ Repo missing from the list? Add it to the token's repository access (or connect a second token), then link it.
 - [ ] Project card → *N this week · PRs · issues* line; dashboard → **Development activity** feed.
 
-**Gmail** (2 accounts connected; 200 + 92 threads)
-- [ ] Dashboard **Inbox** card → *Waiting on you* (8) and *Follow up* (4). Click a subject → opens in the right Gmail account.
-- [ ] ★ Check the auto-links look right (Walmart 17, SPAT 5, Wonder Create 2); hover a row to change the project.
+**Gmail** (connect one or more accounts first)
+- [ ] Dashboard **Inbox** card → *Waiting on you* and *Follow up*. Click a subject → opens in the right Gmail account.
+- [ ] ★ Check that emails are linked to the right projects; hover a row to change the project.
 - [ ] ✓ **Done** (hover) → the thread disappears until a new message arrives.
 
-## Phase 4: AI assistant (connected; email sharing off)
+## Phase 4: AI assistant (add a Claude API key first; email sharing is off by default)
 
 - [ ] Integrations → AI assistant → toggles + **Preview exactly what's sent** (shows the JSON that would go out).
 - [ ] ★ Dashboard → **Plan my day** (or **Re-plan**) → 2–5 blocks with a first step each, totalling about your remaining minutes;
-      **Start** on a block. *(Verified live: 3 blocks = 73 min, 2¢. Today's plan is already on your dashboard.)*
-- [ ] ★ Hover a project card → ✨ → **Check in** → status, next action, blockers; **Start N min**. *(Verified live for SPAT.)*
+      **Start** on a block.
+- [ ] ★ Hover a project card → ✨ → **Check in** → status, next action, blockers; **Start N min**.
 - [ ] **Delegate** page → describe a task → it works for ~20–30 s → proposals appear with editable text → **Approve / Reject**.
-      *(Verified live: 2 tasks + a calendar block proposed, all rejected. Nothing was changed.)*
 - [ ] ★ Approve a **task** proposal → appears on the Tasks page.
 - [ ] ★ **Gmail draft**: on the Gmail row click **Allow drafts** first → Inbox → 🤖 on an email → Delegate →
       approve → it lands in Gmail **Drafts** (never sent).
@@ -100,4 +98,4 @@ Automated coverage: `npm test` (86 tests, including an end-to-end walk through e
 
 ### Known limits (by design, for now)
 - Google sign-ins in *Testing* mode expire after 7 days → **Reconnect** (see docs/GOOGLE_CALENDAR.md for the production switch).
-- The `.app` is unsigned: it opens fine on this Mac; other Macs need System Settings → Privacy & Security → **Open Anyway** the first time (signing needs an Apple Developer account).
+- The `.app` is unsigned: it opens fine on the Mac that built it; other Macs need System Settings → Privacy & Security → **Open Anyway** the first time (signing needs an Apple Developer account).
