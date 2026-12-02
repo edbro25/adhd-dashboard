@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
 import type { Settings } from "@shared/types";
 import type { RemoteStatus } from "../../../server/remote";
-import { ASSISTANT_EMOJIS, AVATAR_SIZE, PERSONALITIES, assistantLine, greeting, isValidAvatar, type Personality, type Profile } from "@shared/persona";
+import { APP_ICON_MAX, APP_ICON_SIZE, ASSISTANT_EMOJIS, AVATAR_MAX, AVATAR_SIZE, PERSONALITIES, assistantLine, greeting, type Personality, type Profile } from "@shared/persona";
+import { squareImage } from "../lib/image";
 import { AssistantAvatar } from "../components/AssistantAvatar";
-import { api, useApiMutation, useSettings } from "../lib/api";
+import { api, IS_DEMO, useApiMutation, useSettings } from "../lib/api";
 import { Button, Card, cn, Input, Label, Segmented, Toggle } from "../components/ui";
 
 export default function SettingsPage() {
@@ -30,6 +31,8 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
 
       <ProfileSection profile={s.profile} save={(profile) => save.mutate({ profile } as Partial<Settings>)} goalMin={s.dailyGoalMinutes} />
+
+      {!IS_DEMO && <HomeIconSection />}
 
       <Section title="Daily goal" desc="Combined time across all projects, not per project.">
         <div className="flex items-center gap-2">
@@ -192,7 +195,7 @@ function ProfileSection({ profile, save, goalMin }: { profile: Profile; save: (p
               setUploadError(null);
               setUploading(true);
               try {
-                save({ assistantAvatar: await toAvatar(file) });
+                save({ assistantAvatar: await squareImage(file, { size: AVATAR_SIZE, max: AVATAR_MAX }) });
               } catch (err) {
                 setUploadError((err as Error).message);
               } finally {
@@ -237,31 +240,60 @@ function ProfileSection({ profile, save, goalMin }: { profile: Profile; save: (p
   );
 }
 
-/** Center-crops an image file to a square and shrinks it to AVATAR_SIZE, as a small data URL the server accepts. */
-async function toAvatar(file: File): Promise<string> {
-  if (file.size > 25 * 1024 * 1024) throw new Error("That image is too large. Pick one under 25 MB.");
-  let img: ImageBitmap | HTMLImageElement;
-  try {
-    img = await createImageBitmap(file);
-  } catch {
-    img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Couldn't read that image. Try a PNG or JPEG."));
-      el.src = URL.createObjectURL(file);
-    });
-  }
-  const side = Math.min(img.width, img.height);
-  const canvas = Object.assign(document.createElement("canvas"), { width: AVATAR_SIZE, height: AVATAR_SIZE });
-  const ctx = canvas.getContext("2d")!;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
-  // WebP is smallest; browsers that can't encode it hand back PNG, so fall back to JPEG if that's too big.
-  for (const [type, q] of [["image/webp", 0.86], ["image/png", undefined], ["image/jpeg", 0.86], ["image/jpeg", 0.7]] as const) {
-    const url = canvas.toDataURL(type, q);
-    if (url.startsWith(`data:${type}`) && isValidAvatar(url)) return url;
-  }
-  throw new Error("Couldn't make that image small enough. Try a different one.");
+/** The picture iPhone uses when you "Add to Home Screen". Served by this Mac only (/api/app-icon). */
+function HomeIconSection() {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["app-icon"], queryFn: () => api<{ custom: boolean }>("/app-icon/info") });
+  const [version, setVersion] = useState(0); // bust the preview's cache after a change
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const done = () => { qc.invalidateQueries({ queryKey: ["app-icon"] }); setVersion((v) => v + 1); };
+
+  return (
+    <Section title="Home screen icon" desc="The picture your iPhone shows when you add the dashboard to your Home Screen. Stays on this Mac.">
+      <div className="flex flex-wrap items-center gap-4">
+        <img src={`/api/app-icon?v=${version}`} alt="Home screen icon" className="h-20 w-20 rounded-[22%] object-cover shadow-lg shadow-black/25 ring-1 ring-line" />
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => fileRef.current?.click()} disabled={busy}>
+              <Upload size={13} /> {busy ? "Preparing…" : data?.custom ? "Change icon" : "Upload your own"}
+            </Button>
+            {data?.custom && (
+              <Button size="sm" variant="ghost" onClick={async () => { await api("/app-icon", { method: "DELETE" }); done(); }}>Use default</Button>
+            )}
+          </div>
+          <p className="max-w-sm text-xs text-faint">Square works best. iPhone rounds the corners for you.</p>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/heic,image/heif,image/*"
+          className="hidden"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file) return;
+            setError(null);
+            setBusy(true);
+            try {
+              await api("/app-icon", { method: "PUT", json: { image: await squareImage(file, { size: APP_ICON_SIZE, max: APP_ICON_MAX, opaque: true }) } });
+              done();
+            } catch (err) {
+              setError((err as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      </div>
+      {error && <p role="alert" className="text-xs text-red-500">{error}</p>}
+      <div className="rounded-lg bg-raised/60 px-3 py-2 text-xs text-muted">
+        <b className="text-fg">On your iPhone:</b> open the dashboard in Safari → <b>Share</b> → <b>Add to Home Screen</b>.
+        Already added? iPhone keeps the icon from when you added it: press and hold the old one → <b>Remove App</b> (it only removes the shortcut), then add it again.
+      </div>
+    </Section>
+  );
 }
 
 const GUIDE = "https://github.com/edbro25/adhd-dashboard/blob/main/docs/REMOTE_ACCESS.md";

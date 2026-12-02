@@ -23,9 +23,14 @@ export const AVATAR_MAX = 200_000;
 const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 /** True for a data URL we're willing to store and show as an <img> (raster formats only: no SVG, no scripts). */
-export function isValidAvatar(v: string): boolean {
-  return v.length <= AVATAR_MAX && AVATAR_RE.test(v);
+export function isValidImageDataUrl(v: string, max: number): boolean {
+  return v.length <= max && AVATAR_RE.test(v);
 }
+export const isValidAvatar = (v: string) => isValidImageDataUrl(v, AVATAR_MAX);
+
+/** Home screen icon (iPhone "Add to Home Screen", Android shortcuts): a square picture, stored on this Mac only. */
+export const APP_ICON_SIZE = 512;
+export const APP_ICON_MAX = 700_000;
 
 export const ASSISTANT_EMOJIS = ["🦉", "🦊", "🐢", "🐙", "🤖", "🌱", "⚡️", "🌙", "🐝", "🦄"];
 

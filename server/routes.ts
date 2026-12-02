@@ -10,6 +10,7 @@ import { aiRouter } from "./ai/routes";
 import { agentRouter } from "./agent/routes";
 import type { RegistryOptions } from "./integrations/registry";
 import type { RemoteAccess } from "./remote";
+import { APP_ICON_MAX, isValidImageDataUrl } from "../shared/persona";
 import { linkEvent, listEvents } from "./calendar";
 import { updateThread } from "./email";
 import { reportAway, resolveAway } from "./away";
@@ -27,6 +28,30 @@ const id = (req: Request) => {
 
 export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}, remote?: RemoteAccess) {
   const r = express.Router();
+
+  // Home screen icon for "Add to Home Screen": your own picture (Settings → Home screen icon), or the default.
+  // Declared before the shared 256 KB JSON parser because the picture is bigger than other requests.
+  const iconRow = () => db.prepare("SELECT value FROM settings WHERE key = 'app_icon'").get() as { value: string } | undefined;
+  r.get("/app-icon", (_req, res) => {
+    const row = iconRow();
+    if (!row) return res.redirect(302, "/apple-touch-icon.png");
+    const m = (JSON.parse(row.value) as string).match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
+    if (!m) return res.redirect(302, "/apple-touch-icon.png");
+    res.set("Cache-Control", "no-cache").type(m[1]).send(Buffer.from(m[2], "base64"));
+  });
+  r.get("/app-icon/info", (_req, res) => res.json({ custom: !!iconRow() }));
+  r.put("/app-icon", express.json({ limit: "1mb" }), (req, res) => {
+    const image = req.body?.image;
+    if (typeof image !== "string" || !isValidImageDataUrl(image, APP_ICON_MAX))
+      throw new HttpError(400, "The icon must be a PNG, JPEG or WebP image under 500 KB.");
+    db.prepare("INSERT INTO settings (key, value) VALUES ('app_icon', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(image));
+    res.json({ custom: true });
+  });
+  r.delete("/app-icon", (_req, res) => {
+    db.prepare("DELETE FROM settings WHERE key = 'app_icon'").run();
+    res.json({ custom: false });
+  });
+
   r.use(express.json({ limit: "256kb" }));
 
   // Every mutation responds with fresh dashboard data, so the UI updates in one round trip.
@@ -155,6 +180,7 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}, remo
 
   r.use((_req, _res, next) => next(new HttpError(404, "Not found")));
   r.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    if (err?.type === "entity.too.large") return res.status(413).json({ error: "That's too large to upload." });
     const status = err instanceof HttpError ? err.status : 500;
     if (status === 500) console.error(err);
     res.status(status).json({ error: status === 500 ? "Internal error" : err.message });

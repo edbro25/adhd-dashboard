@@ -13,11 +13,19 @@ const stubDemoBackend = {
   load: (id: string) => (id === "\0demo-backend-stub" ? "export const demoApi = () => { throw new Error('demo only'); };" : null),
 };
 
+// Home screen icon: the app asks your Mac (/api/app-icon: your uploaded picture or the default);
+// the static public demo has no server, so it uses the default file.
+const appleTouchIcon = {
+  name: "apple-touch-icon",
+  transformIndexHtml: (html: string) =>
+    html.replace("%APPLE_TOUCH_ICON%", IS_DEMO ? `${process.env.VITE_BASE ?? "/"}apple-touch-icon.png` : "/api/app-icon"),
+};
+
 export default defineConfig({
   root: "web",
   // GitHub Pages serves the demo under /adhd-dashboard/demo/; the local app is served at /.
   base: process.env.VITE_BASE ?? "/",
-  plugins: [stubDemoBackend, react()],
+  plugins: [stubDemoBackend, appleTouchIcon, react()],
   resolve: { alias: { "@shared": path.resolve(__dirname, "shared") } },
   server: {
     host: "127.0.0.1",
