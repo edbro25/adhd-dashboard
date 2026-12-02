@@ -7,6 +7,7 @@ import type { Server } from "node:http";
 import { openDb, type DB } from "./db";
 import { apiRouter } from "./routes";
 import { seedSampleData } from "./seed";
+import { trackedBetween } from "./away";
 
 let db: DB, server: Server, base: string;
 const offline = (async () => { throw new Error("network disabled in e2e"); }) as unknown as typeof fetch;
@@ -180,10 +181,13 @@ describe("Phase 2: away detection and weekly summary", () => {
     expect(d.away.trackedMs).toBeGreaterThan(24 * 60_000);
     d = (await api("/timer/away/resolve", { method: "POST", json: { action: "keep" } })).body;
     expect(d.away).toBeNull();
-    await api("/timer/away", { method: "POST", json: { from: Date.now() - 30 * 60_000, to: Date.now() - 5 * 60_000 } });
-    const before = (await api("/dashboard")).body.todayMs;
+    const from = Date.now() - 30 * 60_000;
+    const to = Date.now() - 5 * 60_000;
+    await api("/timer/away", { method: "POST", json: { from, to } });
+    expect(trackedBetween(db, from, to, Date.now()).ms).toBeGreaterThan(24 * 60_000);
     d = (await api("/timer/away/resolve", { method: "POST", json: { action: "discard" } })).body;
-    expect(before - d.todayMs).toBeGreaterThan(24 * 60_000);
+    // Measured on the away window itself, not "today": shortly after midnight most of it belongs to yesterday.
+    expect(trackedBetween(db, from, to, Date.now()).ms).toBe(0);
     expect(d.timer.status).toBe("running");
     expect((await api("/timer/away/resolve", { method: "POST", json: { action: "maybe" } })).status).toBe(400);
     expect((await api("/timer/away", { method: "POST", json: { from: Date.now(), to: Date.now() + 3600_000 } })).status).toBe(400);
