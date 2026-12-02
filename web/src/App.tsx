@@ -1,3 +1,4 @@
+import { ConfirmHost } from "./components/Confirm";
 import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Sidebar } from "./components/Sidebar";
@@ -53,6 +54,7 @@ export default function App() {
         </div>
       </main>
       <NowPlaying />
+      <ConfirmHost />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { askConfirm } from "./Confirm";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Bot, Check, ExternalLink, Eye, Loader2, ShieldCheck, Unplug } from "lucide-react";
@@ -92,7 +93,7 @@ export function AiCard({ i, onError, onOk }: { i: IntegrationInfo; onError: (m: 
 
       {connected && i.ai?.keySource === "saved" && (
         <div>
-          <Button size="sm" variant="ghost" onClick={() => confirm("Remove the API key from this computer? Also delete it in Claude Console if you won't use it again.") && act.mutate({ path: "disconnect" })}>
+          <Button size="sm" variant="ghost" onClick={async () => (await askConfirm("Remove the API key from this computer? Also delete it in Claude Console if you won't use it again.", "Remove key")) && act.mutate({ path: "disconnect" })}>
             <Unplug size={13} /> Remove key
           </Button>
         </div>

@@ -1,6 +1,6 @@
-# macOS menu bar app
+# macOS app
 
-The menu bar app is a small Tauri shell around the same dashboard you use in the browser.
+The Mac app is a small Tauri shell around the same dashboard you use in the browser: a menu bar timer, plus the full dashboard in its own window.
 It does not have its own copy of your data or logic. It talks to the local server, so the browser and the menu bar always agree.
 
 ```
@@ -17,6 +17,7 @@ It does not have its own copy of your data or logic. It talks to the local serve
                stop it on quit, and a watcher stops it if the app is force-killed
    poller.rs   poll /api/dashboard → tray title, native notifications, weekly summary
    idle.rs     macOS input-idle time → "you were away, keep or discard?"
+   dashboard.rs  the dashboard window: Dock icon while open, outside links → browser, downloads
    main.rs     tray icon, right-click menu, panel window, single instance, launch at login
 ```
 
@@ -64,10 +65,11 @@ Tauri ships that folder in `Contents/Resources/server/`.
 | See today's total | Look at the menu bar. `●` means a timer is running, `❚❚` paused, and `✓` means the goal is reached. |
 | Start / pause a project | Click the icon, then click the project row |
 | Quick task | Type in the panel's task field and press Enter |
-| Full dashboard | **Open dashboard** in the panel, or right-click → Open Dashboard |
+| Full dashboard | Click the app in the Dock, **Open dashboard** in the panel, or right-click → Open Dashboard. ⌘W closes the window; the menu bar timer keeps running |
+| Dashboard in your browser | Right-click → Open in Browser |
 | Launch at login | Right-click → Launch at Login |
 | Close the panel | Click elsewhere, or press Esc |
-| Quit | Right-click → Quit (this stops the server too) |
+| Quit | ⌘Q, or right-click → Quit (this stops the server too, so your phone can't connect) |
 
 ### Away detection
 

@@ -1,3 +1,4 @@
+import { askConfirm } from "./Confirm";
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Check, ExternalLink, Github, Loader2, Lock, Plus, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
@@ -99,7 +100,7 @@ function AccountRepos({ a, busy, act }: { a: IntegrationAccount; busy: boolean; 
           <span className="text-xs font-normal text-faint">{repos.length} repos · {linked.length} linked</span>
         </span>
         <Button size="sm" variant="ghost" disabled={busy}
-          onClick={() => confirm(`Disconnect ${a.email}? Its repositories and activity are removed from this computer.\n\nAlso delete the token on GitHub (Settings → Developer settings → Personal access tokens) so it can't be used again.`) && act({ path: "disconnect", json: { account: a.id } })}>
+          onClick={async () => (await askConfirm(`Disconnect ${a.email}? Its repositories and activity are removed from this computer.\n\nAlso delete the token on GitHub (Settings → Developer settings → Personal access tokens) so it can't be used again.`, "Disconnect")) && act({ path: "disconnect", json: { account: a.id } })}>
           <Unplug size={13} /> Disconnect
         </Button>
       </div>

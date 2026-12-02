@@ -1,3 +1,4 @@
+import { askConfirm } from "../components/Confirm";
 import { useMemo, useState } from "react";
 import { Circle, CircleDot, CheckCircle2, Play, Star, Trash2, Plus } from "lucide-react";
 import type { Task, TaskStatus } from "@shared/types";
@@ -73,7 +74,7 @@ export default function Tasks() {
                       <Button size="sm" variant="ghost" className="opacity-0 group-hover:opacity-100" onClick={() => timer.start(p.id, t.id)}><Play size={12} /> Track</Button>
                     </>
                   )}
-                  <button onClick={() => confirm("Delete this task?") && del.mutate(t.id)} className="shrink-0 text-faint opacity-0 hover:text-red-500 group-hover:opacity-100" aria-label="Delete task"><Trash2 size={14} /></button>
+                  <button onClick={async () => (await askConfirm("Delete this task?", "Delete")) && del.mutate(t.id)} className="shrink-0 text-faint opacity-0 hover:text-red-500 group-hover:opacity-100" aria-label="Delete task"><Trash2 size={14} /></button>
                 </li>
               ))}
             </ul>

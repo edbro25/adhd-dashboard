@@ -52,7 +52,7 @@ Automated coverage: `npm test` (86 tests, including an end-to-end walk through e
 - [ ] ★ Menu bar shows the check-mark icon with today's time. `●` = running, `❚❚` = paused, `✓` = goal met.
 - [ ] ★ Click it → panel: today's total and goal bar, the Focus suggestion, next calendar event, one-tap project rows, quick task, **Open dashboard**.
 - [ ] ★ Click a project row → starts; click again → pauses. The menu bar title updates within a moment.
-- [ ] ★ Click outside or press Esc → the panel closes. Right-click the icon → *Open Dashboard / Launch at Login / Quit*.
+- [ ] ★ Click outside or press Esc → the panel closes. Right-click the icon → *Open Dashboard / Open in Browser / Launch at Login / Quit*.
 - [ ] ★ **Away detection**: start a timer, leave the Mac for 10+ min (or sleep it) → on return a notification + panel:
       "You were away N min… Keep / Discard". **Discard** removes exactly that time; the timer keeps going.
       The same prompt shows on the dashboard. (Threshold: Settings → *Away from your Mac*.)
@@ -60,7 +60,9 @@ Automated coverage: `npm test` (86 tests, including an end-to-end walk through e
 - [ ] **Weekly summary**: Settings → Notifications → *Weekly summary* → **Preview**. The real one arrives Monday after 9:00
       (this week's already went out: "Last week: 19h tracked…").
 - [ ] Quit from the menu bar → the background server stops too. Open **ADHD Dashboard** from Applications → everything is back.
-- [ ] Panel → **Open dashboard** → the dashboard opens in your browser and the panel closes. **Esc** closes the panel.
+- [ ] Click **ADHD Dashboard** in the Dock → the dashboard window opens. **⌘W** closes it; the menu bar timer stays.
+- [ ] ★ In that window: click an email (opens in your browser), **Export JSON** (lands in Downloads), upload an avatar.
+- [ ] Panel → **Open dashboard** → the dashboard opens in its own window and the panel closes. **Esc** closes the panel.
 
 ## Phase 3: Integrations
 

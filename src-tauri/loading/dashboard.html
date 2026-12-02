@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0b0d; font: 13px -apple-system, system-ui, sans-serif; color: #a0a0aa; }
+      .box { height: 100%;
+             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: #3987e5; animation: p 1.2s ease-in-out infinite; }
+      @keyframes p { 50% { opacity: .3 } }
+    </style>
+  </head>
+  <body>
+    <div class="box"><div class="dot"></div><div id="msg">Starting ADHD Dashboard…</div></div>
+    <script>
+      // The dashboard is served by the local dashboard server. Wait for it, then hand over.
+      const target = "http://127.0.0.1:3000/";
+      let tries = 0;
+      async function poll() {
+        try {
+          await fetch("http://127.0.0.1:3000/api/health", { mode: "no-cors", cache: "no-store" });
+          location.replace(target);
+        } catch {
+          if (++tries === 40) document.getElementById("msg").textContent = "Still starting… check ~/Library/Logs/ADHD Dashboard/server.log";
+          setTimeout(poll, 500);
+        }
+      }
+      poll();
+    </script>
+  </body>
+</html>

@@ -1,3 +1,4 @@
+import { askConfirm } from "../components/Confirm";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
@@ -62,6 +63,7 @@ export default function SettingsPage() {
 
       <Section title="Notifications" desc="Gentle nudges, never nagging. Quiet hours mute everything except celebrations.">
         <Row label="Show nudges on the dashboard"><Toggle label="Nudges" checked={n.enabled} onChange={(v) => setN({ enabled: v })} /></Row>
+        {!("__TAURI__" in window) && ( // the Mac app sends macOS notifications instead
         <Row label="Desktop notifications" hint={perm === "denied" ? "Blocked in browser settings" : perm === "unsupported" ? "Not supported here" : undefined}>
           {perm === "default" && n.browser ? (
             <Button size="sm" onClick={() => Notification.requestPermission().then(() => setN({}))}>Allow in browser</Button>
@@ -72,6 +74,7 @@ export default function SettingsPage() {
             }} />
           )}
         </Row>
+        )}
         <Row label="macOS notifications" hint="from the menu bar app"><Toggle label="macOS notifications" checked={n.native} onChange={(v) => setN({ native: v })} /></Row>
         <div className="grid grid-cols-2 gap-3 pt-1">
           <label><Label>Quiet hours start</Label><Input type="time" value={n.quietHoursStart} onChange={(e) => setN({ quietHoursStart: e.target.value })} /></label>
@@ -103,7 +106,7 @@ export default function SettingsPage() {
             link.click();
             URL.revokeObjectURL(url);
           }}><Download size={13} /> Export JSON</Button>
-          <Button size="sm" onClick={() => confirm("Remove all sample time entries and sample tasks? Your own tracked time and projects stay.") && removeSample.mutate(undefined)}>Remove sample data</Button>
+          <Button size="sm" onClick={async () => (await askConfirm("Remove all sample time entries and sample tasks? Your own tracked time and projects stay.", "Remove")) && removeSample.mutate(undefined)}>Remove sample data</Button>
           <Button size="sm" variant="ghost" onClick={() => loadSample.mutate(undefined)}>Reload sample data</Button>
         </div>
         {(removeSample.isSuccess || loadSample.isSuccess) && <p className="text-xs text-good">Done.</p>}

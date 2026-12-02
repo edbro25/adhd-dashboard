@@ -1,3 +1,4 @@
+import { askConfirm } from "./Confirm";
 import { useEffect, useState } from "react";
 import type { Project } from "@shared/types";
 import { api, useApiMutation } from "../lib/api";
@@ -37,7 +38,7 @@ export function ProjectDialog({ open, project, onClose, evenShare }: { open: boo
       footer={
         <>
           {project && (
-            <Button variant="danger" className="mr-auto" onClick={() => confirm(`Archive ${project.name}? Its history is kept.`) && archive.mutate(undefined, { onSuccess: onClose })}>
+            <Button variant="danger" className="mr-auto" onClick={async () => (await askConfirm(`Archive ${project.name}? Its history is kept.`, "Archive")) && archive.mutate(undefined, { onSuccess: onClose })}>
               Archive
             </Button>
           )}

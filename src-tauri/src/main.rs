@@ -1,7 +1,8 @@
-// ADHD Dashboard — macOS menu bar app (Phase 2).
-// A tray icon shows today's tracked time; clicking it opens a compact panel served by the local dashboard server.
+// ADHD Dashboard for macOS: a menu bar timer plus a full dashboard window (Dock icon).
+// Both show pages served by the local dashboard server.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod dashboard;
 mod idle;
 mod poller;
 mod server;
@@ -14,6 +15,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{image::Image, AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::StateFlags;
 use tauri_plugin_positioner::{Position, WindowExt};
 
 pub struct AppState {
@@ -23,6 +25,8 @@ pub struct AppState {
 }
 
 const PANEL: &str = "panel";
+/// Passed by "Launch at Login": start in the menu bar without opening the dashboard window.
+const HIDDEN_FLAG: &str = "--hidden";
 
 /// Show the panel under the tray icon (used by idle detection on your return).
 pub fn show_panel(app: &AppHandle) {
@@ -49,7 +53,7 @@ fn toggle_panel(app: &AppHandle) {
     let _ = win.eval("window.dispatchEvent(new Event('panel-shown'))");
 }
 
-/// Open the full dashboard in the default browser. Falls back to macOS `open` if the opener plugin fails.
+/// Open the dashboard in the default browser instead of the app window. Falls back to macOS `open` if the opener plugin fails.
 fn open_dashboard_in_browser(app: &AppHandle) -> Result<(), String> {
     let url = server::BASE.replace("127.0.0.1", "localhost");
     if let Err(e) = app.opener().open_url(&url, None::<&str>) {
@@ -59,15 +63,13 @@ fn open_dashboard_in_browser(app: &AppHandle) -> Result<(), String> {
             .map_err(|e2| format!("Couldn't open the browser ({e}; {e2})"))
             .and_then(|s| if s.success() { Ok(()) } else { Err(format!("Couldn't open the browser ({e})")) })?;
     }
-    if let Some(w) = app.get_webview_window(PANEL) {
-        let _ = w.hide();
-    }
     Ok(())
 }
 
 #[tauri::command]
 fn open_dashboard(app: AppHandle) -> Result<(), String> {
-    open_dashboard_in_browser(&app)
+    dashboard::open(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -87,12 +89,19 @@ fn main() {
     let (poke_tx, poke_rx) = channel::<()>();
 
     let app = tauri::Builder::default()
-        // Only one copy may run; launching it again just opens the panel.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| toggle_panel(app)))
+        // Only one copy may run; launching it again opens the dashboard window.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| dashboard::open(app)))
+        // Remembers the dashboard window's size and position (the panel always sits under the tray icon).
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_denylist(&[PANEL])
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_positioner::init())
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![HIDDEN_FLAG])))
         .manage(AppState {
             server_pgid: Mutex::new(None),
             last_hidden: Mutex::new(Instant::now() - Duration::from_secs(5)),
@@ -100,7 +109,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![open_dashboard, hide_panel, refresh])
         .setup(move |app| {
-            // Menu bar only: no Dock icon, no app switcher entry.
+            // Menu bar only until the dashboard window opens (dashboard.rs switches this).
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
@@ -138,10 +147,14 @@ fn main() {
 
             // Right-click menu.
             let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
+            if autostart_on {
+                let _ = app.autolaunch().enable(); // rewrite login items made before HIDDEN_FLAG existed
+            }
             let open = MenuItem::with_id(app, "open", "Open Dashboard", true, None::<&str>)?;
+            let browser = MenuItem::with_id(app, "browser", "Open in Browser", true, None::<&str>)?;
             let login = CheckMenuItem::with_id(app, "login", "Launch at Login", true, autostart_on, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit ADHD Dashboard", true, Some("Cmd+Q"))?;
-            let menu = Menu::with_items(app, &[&open, &login, &PredefinedMenuItem::separator(app)?, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &browser, &login, &PredefinedMenuItem::separator(app)?, &quit])?;
             let login_item = login.clone();
 
             TrayIconBuilder::with_id("main")
@@ -151,7 +164,8 @@ fn main() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id().as_ref() {
-                    "open" => {
+                    "open" => dashboard::open(app),
+                    "browser" => {
                         let _ = open_dashboard_in_browser(app);
                     }
                     "login" => {
@@ -175,17 +189,26 @@ fn main() {
             std::thread::spawn(move || poller::run(h, poke_rx));
             let h = app.handle().clone();
             std::thread::spawn(move || idle::run(h));
+
+            // Opened by you (Dock, Finder, Spotlight): show the dashboard. Started at login: stay in the menu bar.
+            if !std::env::args().any(|a| a == HIDDEN_FLAG) {
+                dashboard::open(app.handle());
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("error while building ADHD Dashboard");
 
-    app.run(|app, event| {
-        if let RunEvent::Exit = event {
+    app.run(|app, event| match event {
+        // Clicking the Dock icon (or opening the app again) while it's already running.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => dashboard::open(app),
+        RunEvent::Exit => {
             // Only stop the server if this app started it.
             if let Some(pgid) = *app.state::<AppState>().server_pgid.lock().unwrap() {
                 server::stop(pgid);
             }
         }
+        _ => {}
     });
 }

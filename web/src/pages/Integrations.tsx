@@ -1,3 +1,4 @@
+import { askConfirm } from "../components/Confirm";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
@@ -142,7 +143,7 @@ function LiveCard({ i, onError }: { i: IntegrationInfo; onError: (msg: string) =
                     )}
                     {a.canWrite && <span className="self-center text-[11px] text-faint">{i.category === "email" ? "drafts allowed" : "can add events"}</span>}
                     <Button size="sm" variant="ghost" disabled={act.isPending}
-                      onClick={() => confirm(`Disconnect ${a.email}? Its synced events are removed from this computer and access is revoked at Google.`) && act.mutate({ path: "disconnect", json: { account: a.id } })}>
+                      onClick={async () => (await askConfirm(`Disconnect ${a.email}? Its synced events are removed from this computer and access is revoked at Google.`, "Disconnect")) && act.mutate({ path: "disconnect", json: { account: a.id } })}>
                       <Unplug size={13} /> Disconnect
                     </Button>
                   </div>

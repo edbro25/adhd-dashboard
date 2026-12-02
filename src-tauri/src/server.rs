@@ -141,3 +141,11 @@ pub fn stop(pgid: i32) {
         libc::kill(-pgid, libc::SIGTERM);
     }
 }
+
+/// Append a line to the same log the server writes to.
+pub fn log_line(msg: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(log_path()) {
+        let _ = writeln!(f, "{msg}");
+    }
+}
