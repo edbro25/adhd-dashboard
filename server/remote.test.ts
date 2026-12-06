@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { EventEmitter } from "node:events";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { createRemoteAccess, teamUrl } from "./remote";
+import { cliEnv, createRemoteAccess, teamUrl } from "./remote";
 
 const TEAM = "https://myteam.cloudflareaccess.com";
 const AUD = "aud-tag-123";
@@ -214,5 +214,33 @@ describe("Tailscale", () => {
 
     const signedOut = createRemoteAccess({ env: {}, log: () => {}, tailscalePaths: [process.execPath], execImpl: async (_b, args) => (args[0] === "status" ? JSON.stringify({ BackendState: "NeedsLogin" }) : "No serve config") });
     expect((await signedOut.status()).tailscale).toMatchObject({ installed: true, loggedIn: false, url: null });
+  });
+});
+
+describe("Tailscale check stays out of the way", () => {
+  it("runs tailscale as a command, not as the Tailscale app (which asked for the Mac password), and passes on no secrets", () => {
+    const env = cliEnv({ HOME: "/Users/x", USER: "x", PATH: "/opt/evil:/usr/bin", __CFBundleIdentifier: "dev.adhd-dashboard.menubar", XPC_SERVICE_NAME: "application.dev.adhd-dashboard", CLOUDFLARE_TUNNEL_TOKEN: "secret" });
+    expect(env).toEqual({ PATH: "/usr/bin:/bin:/usr/sbin:/sbin", TERM: "dumb", HOME: "/Users/x", USER: "x" });
+  });
+
+  it("checks at most every 5 minutes, one at a time, and keeps the last good link when a check fails", async () => {
+    let t = 0, calls = 0, fail = false;
+    const outputs: Record<string, string> = {
+      status: JSON.stringify({ BackendState: "Running" }),
+      serve: JSON.stringify({ Web: { "mac.tail1.ts.net:443": { Handlers: { "/": { Proxy: "http://127.0.0.1:3000" } } } } }),
+    };
+    const remote = createRemoteAccess({ env: {}, log: () => {}, now: () => t, tailscalePaths: [process.execPath],
+      execImpl: async (_b, args) => { calls++; if (fail) throw new Error("timeout"); return outputs[args[0]]; } });
+    const [a, b] = await Promise.all([remote.status(), remote.status()]);
+    expect(a.tailscale.url).toBe("https://mac.tail1.ts.net");
+    expect(b.tailscale.url).toBe("https://mac.tail1.ts.net");
+    expect(calls).toBe(2); // one check (status + serve), shared by both requests
+    t += 60_000;
+    await remote.status();
+    expect(calls).toBe(2); // within 5 minutes: no new check
+    t += 300_000;
+    fail = true;
+    expect((await remote.status()).tailscale).toMatchObject({ loggedIn: true, url: "https://mac.tail1.ts.net" });
+    expect(calls).toBe(3);
   });
 });

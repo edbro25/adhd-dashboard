@@ -66,9 +66,21 @@ interface Options {
 }
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)(:\d+)?$/i;
+/**
+ * The environment for the tailscale command. On macOS the CLI is the Tailscale app's own binary, and it only acts as a
+ * command when it sees a terminal (TERM or SHLVL). The Mac app starts this server without one, so each status check
+ * launched the Tailscale app instead: that hung the check, and when Tailscale had an update waiting, it asked for the
+ * Mac password every time. So: say it's a terminal, and pass on nothing of ours beyond the basics.
+ */
+export function cliEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const keep = ["HOME", "USER", "LOGNAME", "LANG", "TMPDIR"] as const;
+  const out: NodeJS.ProcessEnv = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", TERM: "dumb" };
+  for (const k of keep) if (env[k]) out[k] = env[k];
+  return out;
+}
 const run = (bin: string, args: string[]) =>
   new Promise<string>((resolve, reject) =>
-    execFile(bin, args, { timeout: 4000, maxBuffer: 4 << 20 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout)))),
+    execFile(bin, args, { timeout: 4000, maxBuffer: 4 << 20, env: cliEnv() }, (err, stdout) => (err ? reject(err) : resolve(String(stdout)))),
   );
 
 const b64json = (s: string) => JSON.parse(Buffer.from(s, "base64url").toString("utf8"));
@@ -177,13 +189,21 @@ export function createRemoteAccess(opts: Options = {}) {
   }
 
   // --- Tailscale detection (for Settings) ---------------------------------------------------------------------------
-  let tsCache: { at: number; value: TailscaleStatus } | null = null;
-  async function tailscale(): Promise<TailscaleStatus> {
-    if (tsCache && now() - tsCache.at < 15_000) return tsCache.value;
+  // Checked at most every 5 minutes (a minute after a failure), one check at a time, so opening the panel or Settings
+  // doesn't start the tailscale command again and again.
+  let tsCache: { at: number; ok: boolean; value: TailscaleStatus } | null = null;
+  let tsLastGood: TailscaleStatus | null = null;
+  let tsInflight: Promise<TailscaleStatus> | null = null;
+  function tailscale(): Promise<TailscaleStatus> {
+    if (tsCache && now() - tsCache.at < (tsCache.ok ? 300_000 : 60_000)) return Promise.resolve(tsCache.value);
+    return (tsInflight ??= checkTailscale().finally(() => (tsInflight = null)));
+  }
+  async function checkTailscale(): Promise<TailscaleStatus> {
     const paths = opts.tailscalePaths ?? ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"];
     const cli = paths.find((p) => fs.existsSync(p)) ?? null;
     const exec = opts.execImpl ?? run;
     const value: TailscaleStatus = { installed: !!cli, cli, loggedIn: false, url: null, funnel: false };
+    let ok = !cli;
     if (cli) {
       try {
         const st = JSON.parse(await exec(cli, ["status", "--json"]));
@@ -197,11 +217,17 @@ export function createRemoteAccess(opts: Options = {}) {
             value.funnel = !!serve.AllowFunnel?.[hostPort];
           }
         }
+        ok = true;
       } catch {
-        /* not running or not signed in */
+        // Timed out or failed: keep showing the last good answer rather than flipping the phone link off.
+        if (tsLastGood) {
+          tsCache = { at: now(), ok: false, value: tsLastGood };
+          return tsLastGood;
+        }
       }
     }
-    tsCache = { at: now(), value };
+    if (ok) tsLastGood = value;
+    tsCache = { at: now(), ok, value };
     return value;
   }
 
