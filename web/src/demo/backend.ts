@@ -160,6 +160,7 @@ on("POST", "/timer/start", (d, { body }) => (startTimer(d, Number(body.projectId
 on("POST", "/timer/pause", (d) => (pauseTimer(d), getDashboard(d)));
 on("POST", "/timer/resume", (d) => (resumeTimer(d), getDashboard(d)));
 on("POST", "/timer/stop", (d) => (stopTimer(d), getDashboard(d)));
+on("POST", "/timer/sleep-pause/dismiss", (d) => getDashboard(d));
 on("POST", "/timer/away", (d, { body }) => (reportAway(d, Number(body.from), Number(body.to)), getDashboard(d)));
 on("POST", "/timer/away/resolve", (d, { body }) => {
   if (body.action !== "keep" && body.action !== "discard") throw new HttpError(400, "action must be keep or discard");

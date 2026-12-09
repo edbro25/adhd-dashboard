@@ -11,6 +11,7 @@ import { Button, Card, Dot, Empty, Input, Ring, SectionTitle, cn } from "../comp
 import { ProjectCard } from "../components/ProjectCard";
 import { ProjectDialog } from "../components/ProjectDialog";
 import { AwayPrompt } from "../components/AwayPrompt";
+import { SleepPausePrompt } from "../components/SleepPausePrompt";
 import { InboxCard } from "../components/InboxCard";
 import { BriefingCard } from "../components/BriefingCard";
 import { CheckInDialog } from "../components/CheckInDialog";
@@ -36,6 +37,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       <Header live={live} />
+      <SleepPausePrompt data={live} />
       <AwayPrompt data={live} />
       {live.agentPending > 0 && (
         <Link to="/delegate" className="flex items-center gap-3 rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm hover:bg-warn/15">

@@ -8,6 +8,7 @@ import { useLiveDashboard } from "../lib/live";
 import { fmtClock, fmtDuration, fmtTime, pct } from "../lib/format";
 import { Button, cn, Dot, Progress } from "../components/ui";
 import { AwayPrompt } from "../components/AwayPrompt";
+import { SleepPausePrompt } from "../components/SleepPausePrompt";
 
 /** Talks to the Mac app when running inside it; falls back to plain browser behaviour. */
 const tauri = () => (window as any).__TAURI__?.core as { invoke: (cmd: string) => Promise<unknown> } | undefined;
@@ -123,6 +124,9 @@ export default function MenuBar() {
         </div>
         <Progress className="mt-2.5" value={progress} color={done ? "rgb(var(--good))" : undefined} />
       </div>
+
+      {/* Timer paused because the Mac slept or shut down */}
+      <SleepPausePrompt data={live} compact onChanged={() => native("refresh")} />
 
       {/* Pending "you were away" question from idle detection */}
       <AwayPrompt data={live} compact onResolved={() => native("refresh")} />

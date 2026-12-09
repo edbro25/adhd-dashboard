@@ -161,7 +161,15 @@ export interface DashboardData {
   devActivity: DevActivity[]; // recent GitHub activity across linked repos (empty when not connected)
   email: { connected: boolean; waiting: EmailThread[]; followUps: EmailThread[] };
   away: AwayPeriod | null; // pending idle period to keep or discard
+  sleepPause: SleepPause | null; // the timer was paused because the Mac slept or shut down
   agentPending: number; // delegated actions waiting for approval
+}
+
+/** A running timer paused automatically when the Mac slept, shut down or quit: shown as a Resume nudge. */
+export interface SleepPause {
+  projectId: number;
+  projectName: string;
+  pausedAt: number; // last moment the Mac was awake
 }
 
 export interface AwayPeriod {

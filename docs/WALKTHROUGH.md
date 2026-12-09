@@ -53,7 +53,9 @@ Automated coverage: `npm test` (including an end-to-end walk through every API f
 - [ ] ★ Click it → panel: today's total and goal bar, the Focus suggestion, next calendar event, one-tap project rows, quick task, **Open dashboard**.
 - [ ] ★ Click a project row → starts; click again → pauses. The menu bar title updates within a moment.
 - [ ] ★ Click outside or press Esc → the panel closes. Right-click the icon → *Open Dashboard / Open in Browser / Launch at Login / Quit*.
-- [ ] ★ **Away detection**: start a timer, leave the Mac for 10+ min (or sleep it) → on return a notification + panel:
+- [ ] ★ **Sleep stops the clock**: start a timer, close the lid for 3+ min, open it → the timer is paused at the moment the lid
+      closed; a notification and the panel offer **Resume**. Quitting or shutting down does the same.
+- [ ] ★ **Away detection**: start a timer, stay away from the keyboard for 10+ min with the Mac awake → on return a notification + panel:
       "You were away N min… Keep / Discard". **Discard** removes exactly that time; the timer keeps going.
       The same prompt shows on the dashboard. (Threshold: Settings → *Away from your Mac*.)
 - [ ] ★ **Native notifications**: nudges arrive as macOS notifications (outside quiet hours).

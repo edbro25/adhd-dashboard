@@ -6,6 +6,7 @@ import { getAway } from "./away";
 import { devSummaries, recentActivity } from "./github";
 import { followUps, hasEmail, waitingByProject, waitingOnYou } from "./email";
 import { pendingCount } from "./agent/queue";
+import { getSleepPause } from "./sleep";
 import { nudgeCopy } from "../shared/persona";
 import type { CalendarEvent, DashboardData, FocusSuggestion, Insight, Project, ProjectToday, Settings } from "../shared/types";
 
@@ -218,6 +219,7 @@ export function getDashboard(db: DB, now = Date.now()): DashboardData {
       : [],
     upcoming,
     away: getAway(db, now),
+    sleepPause: getSleepPause(db),
     agentPending: pendingCount(db),
     devActivity: recentActivity(db),
     email: { connected: hasEmail(db), waiting: waitingOnYou(db), followUps: followUps(db, now) },

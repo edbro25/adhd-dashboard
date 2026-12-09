@@ -30,6 +30,14 @@ struct Dashboard {
     today_ms: f64,
     timer: Timer,
     insights: Vec<Insight>,
+    #[serde(default)]
+    sleep_pause: Option<SleepPause>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SleepPause {
+    project_name: String,
+    paused_at: f64,
 }
 #[derive(Deserialize)]
 struct Notifications {
@@ -122,6 +130,17 @@ fn notify(app: &AppHandle, d: &Dashboard, seen: &mut HashSet<String>) -> bool {
         }
         if wants {
             let _ = app.notification().builder().title("ADHD Dashboard").body(&i.message).show();
+        }
+    }
+    // The timer was paused because the Mac slept or shut down: say so once, on wake.
+    if let Some(p) = &d.sleep_pause {
+        if seen.insert(format!("sleep-{}", p.paused_at)) && wants {
+            let _ = app
+                .notification()
+                .builder()
+                .title("Timer paused while your Mac slept")
+                .body(format!("{} stopped when your Mac went to sleep. Open the menu bar to resume.", p.project_name))
+                .show();
         }
     }
     wants

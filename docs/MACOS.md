@@ -78,7 +78,15 @@ you're asked when you come back: **"You were away 24 min. Keep or discard?"** Th
 opens the panel, and also shows on the browser dashboard.
 - **Discard** removes exactly that span from your tracked time. A running timer keeps going from the moment you returned.
 - **Keep** counts it, which is right for thinking, reading or a meeting away from the keyboard.
-- Sleep counts as away too. Nothing is ever discarded without you choosing it.
+- Idle time while the Mac is awake is never discarded without you choosing it.
+
+### Sleep and shutdown stop the clock
+
+When the Mac sleeps (lid closed, idle sleep), shuts down, quits the app or runs out of battery while a timer runs,
+the timer is **paused at the last moment the Mac was awake**. Nothing to answer: on wake a notification and the panel say
+*"SPAT paused at 10:14 pm"* with **Resume** and **Dismiss**. The server notices on its own (its 5-second tick arrives
+minutes late after sleep; after a shutdown it checks the last moment it saved, every 15 s), so this also works without
+the menu bar app. Short gaps under 2 minutes, like an app restart, don't pause anything.
 It reads the system's input-idle time; no accessibility or screen permission is needed.
 
 ### Notifications

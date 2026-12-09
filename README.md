@@ -45,7 +45,7 @@ npm start          # serves the dashboard and API together on http://localhost:3
 ### Menu bar app (macOS)
 
 A menu bar icon shows today's total. Click it for a compact panel with one-tap timers and quick task entry.
-It warns you when you step away mid-timer and sends a weekly summary. The built app is self-contained, with Node and the server inside.
+It pauses the timer when the Mac sleeps or shuts down, warns you when you step away mid-timer, and sends a weekly summary. The built app is self-contained, with Node and the server inside.
 Download it from [Releases](https://github.com/edbro25/adhd-dashboard/releases/latest) (Apple silicon; first launch: System Settings → Privacy & Security → **Open Anyway**), or build it yourself.
 Building it needs Rust (`brew install rustup && rustup default stable`):
 

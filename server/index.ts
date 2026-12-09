@@ -5,6 +5,7 @@ import { openDb } from "./db";
 import { apiRouter } from "./routes";
 import { seedProjects, seedSampleData } from "./seed";
 import { recoverTimer } from "./timer";
+import { createSleepGuard } from "./sleep";
 import { startSyncLoop } from "./integrations/registry";
 import { createRemoteAccess } from "./remote";
 
@@ -31,7 +32,10 @@ if (fresh) {
   if (process.env.SEED_SAMPLE_DATA !== "false") seedSampleData(db);
   else seedProjects(db);
 }
+// Pause a timer left running while the Mac was asleep or off (checked now, then every 5 s).
+const sleepGuard = createSleepGuard(db);
 recoverTimer(db);
+sleepGuard.start();
 
 startSyncLoop(db); // background sync for connected integrations (every 10 min)
 

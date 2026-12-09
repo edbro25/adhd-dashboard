@@ -14,6 +14,7 @@ import { APP_ICON_MAX, isValidImageDataUrl } from "../shared/persona";
 import { linkEvent, listEvents } from "./calendar";
 import { updateThread } from "./email";
 import { reportAway, resolveAway } from "./away";
+import { clearSleepPause } from "./sleep";
 import { claimWeeklySummary, weeklySummary } from "./summary";
 import { startOfWeek, addDays } from "./time";
 import { removeSampleData, resetAll, seedSampleData } from "./seed";
@@ -73,13 +74,16 @@ export function apiRouter(db: DB, integrationOptions: RegistryOptions = {}, remo
   r.get("/dashboard", (_req, res) => res.json(dash()));
 
   // timer
+  // Any timer action answers the "paused while your Mac slept" nudge.
   r.post("/timer/start", (req, res) => {
     startTimer(db, Number(req.body.projectId), req.body.taskId ?? null);
+    clearSleepPause(db);
     res.json(dash());
   });
-  r.post("/timer/pause", (_req, res) => (pauseTimer(db), res.json(dash())));
-  r.post("/timer/resume", (_req, res) => (resumeTimer(db), res.json(dash())));
-  r.post("/timer/stop", (_req, res) => (stopTimer(db), res.json(dash())));
+  r.post("/timer/pause", (_req, res) => (pauseTimer(db), clearSleepPause(db), res.json(dash())));
+  r.post("/timer/resume", (_req, res) => (resumeTimer(db), clearSleepPause(db), res.json(dash())));
+  r.post("/timer/stop", (_req, res) => (stopTimer(db), clearSleepPause(db), res.json(dash())));
+  r.post("/timer/sleep-pause/dismiss", (_req, res) => (clearSleepPause(db), res.json(dash())));
 
   // away periods (reported by the menu bar app's idle detection)
   r.post("/timer/away", (req, res) => {
